@@ -27,7 +27,7 @@ How the difficulty moves: each topic has 2 to 4 levels. A fast, right answer jum
 
 ### 1. Install it on the tablet (one time)
 1. On the Android tablet, open **Chrome**.
-2. Go to **https://idowoj-eng.github.io/claude/**
+2. Go to **https://idowoj-eng.github.io/Claude/**
 3. Tap the **⋮** menu (top right), then **Add to Home screen** (or **Install app**), then **Install**.
 4. A monster icon named "מפלצות" appears on the home screen. Open it from there and it runs full screen, even without internet.
 
