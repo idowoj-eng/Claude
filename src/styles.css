@@ -292,3 +292,56 @@ svg.visual { direction: ltr; unicode-bidi: isolate; }
 .lesson-board .visual.pie { width: 190px; height: 190px; }
 .lesson-board .visual.rect { width: 280px; }
 .lesson-board .visual.line { width: min(720px, 92vw); }
+
+/* real-time slingshot battle */
+.battle2 { width: 100%; }
+.arena-wrap { position: relative; width: 100%; display: flex; justify-content: center; }
+.arena2 {
+  position: relative; width: min(100%, calc(46vh * 1000 / 440)); aspect-ratio: 1000 / 440; touch-action: none;
+  background:
+    radial-gradient(ellipse at 50% 120%, rgba(123,224,164,0.35), transparent 60%),
+    linear-gradient(180deg, rgba(255,255,255,0.10), rgba(0,0,0,0.18));
+  border: 4px solid rgba(255,255,255,0.35); border-radius: 26px; overflow: hidden; cursor: grab;
+}
+.arena2.boss { border-color: #ff6b5b; background: radial-gradient(ellipse at 50% 120%, rgba(255,80,80,0.35), transparent 60%), linear-gradient(180deg, rgba(255,255,255,0.08), rgba(0,0,0,0.25)); }
+.arena2.armed { box-shadow: 0 0 0 4px #ffd23f inset; }
+.arena-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.arena-hud { position: absolute; top: 8px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; z-index: 3; pointer-events: none; }
+.arena-hud .enemy-hp { flex: 0 1 45%; height: 18px; }
+.arena-hud .enemy-hp div { margin-inline-start: 0; margin-right: auto; }
+.hearts { font-size: 1.7rem; letter-spacing: 2px; }
+.hearts .lost { filter: grayscale(1); opacity: 0.35; }
+.body { position: absolute; left: 0; top: 0; will-change: transform; pointer-events: none; }
+.body svg { display: block; }
+.player-body.charged svg { filter: drop-shadow(0 0 10px #ffd23f) drop-shadow(0 0 4px #fff); }
+.player-body.ouch { animation: shake 0.4s; }
+.power-badge { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); font-size: 1.5rem; animation: pulse 0.6s infinite; }
+.tutorial-hand { position: absolute; font-size: 3.2rem; pointer-events: none; z-index: 4; animation: pullback 1.6s ease-in-out infinite; }
+@keyframes pullback { 0% { transform: translate(-50%, -20%); opacity: 0; } 15% { opacity: 1; } 60% { transform: translate(40%, 30%); opacity: 1; } 75% { transform: translate(40%, 30%); opacity: 0; } 100% { opacity: 0; } }
+.effect { position: absolute; transform: translate(-50%, -50%); pointer-events: none; z-index: 5; font-weight: 900; }
+.effect.boom { font-size: 3.4rem; animation: pop 0.5s, fadeup 0.9s forwards; }
+.effect.dmg { font-size: 2rem; color: #ffd23f; text-shadow: 0 2px 0 #2a1f3d, 0 0 8px #2a1f3d; animation: fadeup 0.9s forwards; direction: ltr; }
+@keyframes fadeup { 0% { opacity: 1; margin-top: 0; } 100% { opacity: 0; margin-top: -50px; } }
+.combo-badge.static { position: static; }
+.problem-area { position: relative; width: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; transition: opacity 0.2s; }
+.problem-area.dim .problem { opacity: 0.45; }
+.aim-prompt { display: flex; align-items: center; gap: 10px; background: #ffd23f; color: var(--ink); font-size: 1.6rem; font-weight: 900; padding: 6px 18px; border-radius: 999px; animation: pulse 1s infinite; z-index: 2; }
+.speech.tip.floating { position: absolute; top: 46px; left: 50%; transform: translateX(-50%); max-width: 80%; z-index: 4; margin: 0; }
+.bandaged { position: relative; }
+.bandage { position: absolute; top: 20px; right: 30px; font-size: 3rem; transform: rotate(-20deg); }
+.again { font-size: 2.2rem; font-weight: 900; }
+
+/* landscape tablets: arena on the left, problem and keypad on the right */
+@media (orientation: landscape) {
+  .battle2 { display: grid; grid-template-columns: minmax(300px, 0.85fr) 1.3fr; grid-template-rows: auto 1fr; grid-template-areas: "top top" "prob arena"; column-gap: 18px; align-items: start; }
+  .battle2 > .topbar { grid-area: top; }
+  .battle2 .arena-wrap { grid-area: arena; align-self: center; }
+  .battle2 .arena2 { width: min(100%, calc(78vh * 1000 / 440)); }
+  .battle2 .problem-area { grid-area: prob; align-self: center; }
+  .battle2 .problem.typed, .battle2 .problem.chosen { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .battle2 .problem .expr { font-size: clamp(2rem, 4vw, 3rem); min-width: 0; padding: 6px 18px; }
+  .battle2 .visual .dot { width: 30px; height: 30px; }
+  .battle2 .key { height: 58px; }
+  .battle2 .choices { gap: 10px; }
+  .battle2 .choice { min-width: 90px; min-height: 72px; font-size: 2.1rem; }
+}

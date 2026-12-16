@@ -11,6 +11,8 @@ import { SpeakButton } from '../ui/SpeakButton';
 import { TopBar } from '../ui/TopBar';
 import { Visual } from '../ui/Visual';
 import { useQuestion } from '../ui/useQuestion';
+import { Arena } from '../battle/Arena';
+import { answerPower } from '../battle/physics';
 
 /** Practice problems after the explanation: the first ones with help, the last one alone. */
 const PRACTICE = 3;
@@ -32,7 +34,10 @@ export function Lesson({ skillId, onDone, onExit, replay }: { skillId: string; o
   const [phase, setPhase] = useState<'intro' | 'show' | 'practice' | 'done'>('intro');
   const [step, setStep] = useState(0);
   const [hp, setHp] = useState(PRACTICE);
-  const [anim, setAnim] = useState<'idle' | 'attack' | 'miss'>('idle');
+  const [power, setPower] = useState(0);
+  const [solved, setSolved] = useState(0);
+  const updateProfile = useStore((s) => s.updateProfile);
+  const [tutorial, setTutorial] = useState(!profile.battleTutorialSeen);
   const [bubble, setBubble] = useState<string | null>(null);
   const q = useQuestion(() => makeProblem(skillId, 1));
   const [showHint, setShowHint] = useState(true);
@@ -40,7 +45,7 @@ export function Lesson({ skillId, onDone, onExit, replay }: { skillId: string; o
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   const later = (fn: () => void, ms: number) => { timers.current.push(window.setTimeout(fn, ms)); };
 
-  const practiceNo = PRACTICE - hp; // 0-based index of the current practice problem
+  const practiceNo = solved; // how many practice problems he has finished
   const guided = practiceNo < GUIDED;
 
   // Read each explanation step aloud when it appears.
@@ -64,23 +69,40 @@ export function Lesson({ skillId, onDone, onExit, replay }: { skillId: string; o
     setPhase('practice');
   };
 
+  const arm = (p: number) => {
+    setPower(p);
+    play('charge');
+    if (tutorial) speak('מושכים את המפלצת אחורה, ומשחררים!');
+  };
+
+  const onLaunch = () => {
+    setPower(0);
+    setSolved((n) => n + 1);
+    q.load(makeProblem(skillId, 1));
+    if (tutorial) {
+      setTutorial(false);
+      updateProfile(profile.id, (p) => ({ ...p, battleTutorialSeen: true }));
+    }
+  };
+
+  // The training monster needs 3 hits, whatever the damage.
+  const onHit = () => {
+    setHp((h) => {
+      const left = h - 1;
+      if (left <= 0) later(() => { play('win'); setPhase('done'); }, 600);
+      return Math.max(0, left);
+    });
+  };
+
   const submit = (value = q.input) => {
-    if (q.feedback === 'right' || q.feedback === 'reveal') return;
+    if (q.feedback === 'right' || q.feedback === 'reveal' || power > 0) return;
     const { ok, tryNo, seconds } = q.check(value);
     if (tryNo === 0 && !replay) answer(q.problem, ok, seconds);
     if (ok) {
       play('correct');
       q.setFeedback('right');
-      setAnim('attack');
       addCoins(1);
-      later(() => play('hit'), 250);
-      later(() => {
-        const left = hp - 1;
-        setHp(left);
-        setAnim('idle');
-        if (left <= 0) { play('win'); setPhase('done'); }
-        else q.load(makeProblem(skillId, 1));
-      }, 900);
+      later(() => arm(answerPower(true, false, 1)), 250);
     } else {
       play('wrong');
       q.setTries(tryNo + 1);
@@ -89,12 +111,11 @@ export function Lesson({ skillId, onDone, onExit, replay }: { skillId: string; o
       speak(lesson.tip);
       if (tryNo + 1 >= 2) {
         q.setFeedback('reveal');
-        // Show the answer, then try a fresh problem of the same kind (the training monster isn't hit).
-        later(() => q.load(makeProblem(skillId, 1)), 2600);
+        // Show the answer, then a weak launch so he's never stuck.
+        later(() => arm(answerPower(false, false, 0)), 1600);
       } else {
         q.setFeedback('wrong');
-        setAnim('miss');
-        later(() => { q.setInput(''); q.setFeedback('none'); setAnim('idle'); }, 700);
+        later(() => { q.setInput(''); q.setFeedback('none'); }, 700);
       }
     }
   };
@@ -165,25 +186,25 @@ export function Lesson({ skillId, onDone, onExit, replay }: { skillId: string; o
     );
   }
 
-  // practice: a training battle
+  // practice: a training battle with the slingshot (the training monster never attacks)
   return (
-    <div className="screen lesson battle">
+    <div className="screen lesson battle battle2">
       <TopBar onBack={onExit}>
         <div className="lesson-topic small"><span className="topic-icon">{skill.icon}</span> {guided ? '🤝' : '💪'}</div>
       </TopBar>
-      <div className="arena">
-        <div className={`fighter me ${anim === 'attack' ? 'lunge' : anim === 'miss' ? 'wobble' : 'bob'}`}>{coach(120, '')}</div>
-        <div className="vs">
-          <div className="hpbar"><div style={{ width: `${(hp / PRACTICE) * 100}%` }} /></div>
-          {bubble && <div className="speech tip"><SpeakButton text={bubble} /><span>{bubble}</span></div>}
-        </div>
-        <div className={`fighter enemy ${q.feedback === 'right' ? 'hit' : 'bob'}`}>
-          <Monster species="rocky" size={110} mood={q.feedback === 'right' ? 'hurt' : 'sleep'} />
-          <div className="dummy-tag">🎯</div>
-          {q.feedback === 'right' && <div className="boom">💥</div>}
-        </div>
+      <div className="arena-wrap">
+        <Arena
+          player={{ species: mine.species, stage: stageFor(mine.level) as 1 | 2 | 3 }}
+          enemy={{ species: 'rocky', stage: 1, sleepy: true }}
+          power={power} enemyAttacks={false} chargeSeconds={30} tutorial={tutorial}
+          hp={hp} maxHp={PRACTICE} onLaunch={onLaunch} onHit={onHit}
+        />
+        {bubble && <div className="speech tip floating"><SpeakButton text={bubble} /><span>{bubble}</span></div>}
       </div>
-      <ProblemView problem={q.problem} input={q.input} setInput={q.setInput} onSubmit={submit} feedback={q.feedback} showHint={showHint} />
+      <div className={`problem-area ${power > 0 ? 'dim' : ''}`}>
+        {power > 0 && <div className="aim-prompt"><SpeakButton text="מושכים את המפלצת אחורה, ומשחררים!" /><span>🎯 משכו ושחררו!</span></div>}
+        <ProblemView problem={q.problem} input={q.input} setInput={q.setInput} onSubmit={submit} feedback={q.feedback} showHint={showHint} />
+      </div>
     </div>
   );
 }

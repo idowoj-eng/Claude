@@ -23,6 +23,8 @@ export interface Profile {
   bossesBeaten: number;
   /** Topics whose lesson he has finished. A new topic's problems wait until its lesson is done. */
   lessonsSeen: string[];
+  /** Has seen the "pull back and let go" hand in a battle. */
+  battleTutorialSeen?: boolean;
 }
 
 export interface Settings {

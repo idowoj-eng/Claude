@@ -27,6 +27,14 @@ const SOUNDS = {
   merge: () => [392, 523, 659].forEach((f, i) => tone(f, i * 0.05, 0.2, 'sine')),
   win: () => [523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.2, 'triangle')),
   hatch: () => [300, 400, 500, 700, 900].forEach((f, i) => tone(f, i * 0.08, 0.18, 'sine')),
+  charge: () => { tone(330, 0, 0.12, 'triangle', 0.1); tone(495, 0.08, 0.12, 'triangle', 0.1); tone(660, 0.16, 0.2, 'triangle', 0.12); },
+  stretch: () => tone(240, 0, 0.08, 'sawtooth', 0.04),
+  launch: () => { tone(400, 0, 0.08, 'triangle', 0.1); tone(800, 0.05, 0.15, 'sine', 0.08); },
+  bounce: () => tone(520, 0, 0.06, 'square', 0.05),
+  stun: () => [880, 660, 880].forEach((f, i) => tone(f, i * 0.07, 0.08, 'square', 0.05)),
+  enemyShot: () => { tone(160, 0, 0.25, 'sawtooth', 0.07); tone(110, 0.1, 0.25, 'sawtooth', 0.06); },
+  ouch: () => { tone(300, 0, 0.12, 'square', 0.08); tone(180, 0.1, 0.25, 'square', 0.08); },
+  block: () => { tone(1200, 0, 0.06, 'square', 0.05); tone(900, 0.05, 0.1, 'triangle', 0.08); },
 };
 
 export function play(name: keyof typeof SOUNDS) {
