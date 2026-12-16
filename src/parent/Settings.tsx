@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { exportData, useStore } from '../state/store';
 import { today } from '../lib/date';
 import { hashPin } from '../lib/hash';
+import { speak, useHebrewVoice } from '../lib/speech';
 
 /** Time limits, sound, children, backup and PIN. */
 export function Settings() {
@@ -9,6 +10,7 @@ export function Settings() {
   const file = useRef<HTMLInputElement>(null);
   const [msg, setMsg] = useState('');
   const [newPin, setNewPin] = useState('');
+  const hasVoice = useHebrewVoice();
 
   const download = () => {
     const blob = new Blob([exportData()], { type: 'application/json' });
@@ -52,6 +54,24 @@ export function Settings() {
               <button key={p.id} className="btn small" onClick={() => { s.grantExtraTime(p.id, 15); setMsg(`נוספו 15 דקות ל${p.name}.`); }}>+15 דק׳ ל{p.name}</button>
             ))}
           </div>
+        )}
+      </section>
+
+      <section>
+        <h3>🗣️ הקראה בעברית</h3>
+        {hasVoice ? (
+          <>
+            <p className="note">✅ בטאבלט יש קול בעברית. השיעורים וההוראות יוקראו בקול.</p>
+            <button className="btn" onClick={() => speak('שלום! אני המפלצת שתלמד אותך חשבון.')}>בדיקת קול</button>
+          </>
+        ) : (
+          <p className="note">
+            ⚠️ לא נמצא קול בעברית בטאבלט, ולכן השיעורים לא יוקראו בקול (זה חשוב לילד שעדיין לא קורא). כדי להתקין:
+            <br />1. פתחו את <b>הגדרות</b> של הטאבלט ← <b>ניהול כללי</b> (או <b>מערכת</b>) ← <b>שפה וקלט</b> ← <b>פלט המרת טקסט לדיבור</b>.
+            <br />2. בחרו במנוע <b>שירותי הדיבור של Google</b>, ולחצו על גלגל השיניים שלידו.
+            <br />3. <b>התקנת נתוני קול</b> ← <b>עברית</b> ← הורדה.
+            <br />4. סגרו את האפליקציה לגמרי ופתחו אותה מחדש.
+          </p>
         )}
       </section>
 

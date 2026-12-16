@@ -15,8 +15,10 @@ export function Blitz({ onExit, onReplay }: { onExit: () => void; onReplay: () =
   const answer = useStore((s) => s.answer);
   const addCoins = useStore((s) => s.addCoins);
   const updateProfile = useStore((s) => s.updateProfile);
-  const progress = () => useStore.getState().profiles.find((p) => p.id === profile.id)!.progress;
-  const q = useQuestion(() => nextProblem(progress(), undefined, { stretch: false }));
+  const latest = () => useStore.getState().profiles.find((p) => p.id === profile.id)!;
+  // New topics wait for their lesson (in battle), so blitz uses topics he has been taught.
+  const pick = () => nextProblem(latest().progress, undefined, { stretch: false, lessonsSeen: latest().lessonsSeen });
+  const q = useQuestion(pick);
   const [started, setStarted] = useState(false);
   const [left, setLeft] = useState(SECONDS);
   const [score, setScore] = useState(0);
@@ -52,11 +54,11 @@ export function Blitz({ onExit, onReplay }: { onExit: () => void; onReplay: () =
       scoreRef.current += 1;
       setScore(scoreRef.current);
       q.setFeedback('right');
-      timers.current.push(window.setTimeout(() => q.load(nextProblem(progress(), undefined, { stretch: false })), 300));
+      timers.current.push(window.setTimeout(() => q.load(pick()), 300));
     } else {
       play('wrong');
       q.setFeedback('reveal');
-      timers.current.push(window.setTimeout(() => q.load(nextProblem(progress(), undefined, { stretch: false })), 1200));
+      timers.current.push(window.setTimeout(() => q.load(pick()), 1200));
     }
   };
 
@@ -67,7 +69,7 @@ export function Blitz({ onExit, onReplay }: { onExit: () => void; onReplay: () =
         <div className="celebrate">
           <div className="big-emoji">⏱️</div>
           <div className="best">🏆 {profile.bestBlitz}</div>
-          <button className="btn huge go" onClick={() => { setStarted(true); q.load(nextProblem(progress(), undefined, { stretch: false })); }} aria-label="התחל">▶</button>
+          <button className="btn huge go" onClick={() => { setStarted(true); q.load(pick()); }} aria-label="התחל">▶</button>
         </div>
       </div>
     );

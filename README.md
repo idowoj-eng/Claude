@@ -3,7 +3,8 @@
 A Hebrew math game for kids, from 1st grade up to about 6th grade. Kids fight monster battles, merge number blobs and race the clock. Every answer feeds an adaptive engine that goes through **all 45 topics in order** (none are skipped) and raises the difficulty quickly when a topic is easy.
 
 - Hebrew, right to left, built for early readers: big pictures and buttons, and a 🔊 button that reads instructions aloud when the tablet has a Hebrew voice.
-- Game modes: ⚔️ battle, 🧩 merge, ⏱️ speed blitz, 🥚 shop (hatch and upgrade monsters), 📖 collection.
+- **A lesson before every new topic**, played with the game's own pieces: his monster explains the idea with pictures and read-aloud, then they solve 2 problems together with help, then he beats a training monster with 1 problem on his own. Until a topic's lesson is done, he only gets review problems. Any lesson he has reached can be replayed from 🎓.
+- Game modes: ⚔️ battle, 🧩 merge, ⏱️ speed blitz, 🥚 shop (hatch and upgrade monsters), 📖 collection, 🎓 lessons.
 - Several children, each with their own progress.
 - Parent area (⚙️, locked with a 4-digit PIN): progress report, topic control, daily time limit, break reminders and backup.
 - Works offline once installed. **All data stays on the tablet.** There is no server, no accounts, no ads and no tracking.
@@ -34,7 +35,8 @@ How the difficulty moves: each topic has 2 to 4 levels. A fast, right answer jum
 ### 2. First run
 1. Choose a monster and type your child's name, then tap ✔. Add more children later with the **＋** button.
 2. Tap the small **⚙️** in the bottom-left corner and choose a 4-digit parent PIN. **Write it down**: a forgotten PIN can only be reset by clearing the app's data, which also erases progress unless you have a backup.
-3. Under **⚙️ הגדרות**, set the daily time limit and the break interval (the default is a break suggestion every 20 minutes).
+3. Under **⚙️ הגדרות**, check **🗣️ הקראה בעברית**. Lessons are read aloud, which matters for a child who can't read yet. If it says no Hebrew voice was found, follow the steps shown there to install one (Google speech services, Hebrew), then reopen the app.
+4. Under **⚙️ הגדרות**, set the daily time limit and the break interval (the default is a break suggestion every 20 minutes).
 
 ### 3. Getting updates
 Every time new code is pushed to GitHub, the site rebuilds itself in about 2 minutes. The tablet picks up the new version the next time the app is opened with internet (sometimes it takes a second opening). Progress is not affected.
@@ -64,7 +66,8 @@ npm run build      # production build into dist/
 To try your local version on the tablet over home Wi-Fi: run `npm run dev`, note the "Network" address it prints (for example `http://192.168.1.20:5173`), and open that address in Chrome on the tablet. Offline mode and the install option only work on the real https site.
 
 ### Project layout
-- `src/curriculum/`: the topics (`grade1.ts` … `grade6.ts`), problem generators and answer checking
+- `src/curriculum/`: the topics (`grade1.ts` … `grade6.ts`), problem generators, answer checking, and the lesson for each topic (`lessons.ts`)
+- `src/lessons/`: the lesson screen (explanation, then training battle) and the lesson library
 - `src/engine/`: the adaptive engine (`adaptive.ts`) and which problem comes next (`session.ts`)
 - `src/modes/`: battle, merge and blitz
 - `src/meta/`: shop and collection

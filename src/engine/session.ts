@@ -9,7 +9,7 @@ export const ROUND_SIZE = 10;
  * Pick the next problem: mostly the current topic, some review of finished topics,
  * and once in a while a slightly harder "stretch" problem.
  */
-export function nextProblem(p: Progress, rng: Rng = defaultRng, opts: { stretch?: boolean } = {}): Problem {
+export function nextProblem(p: Progress, rng: Rng = defaultRng, opts: { stretch?: boolean; lessonsSeen?: string[] } = {}): Problem {
   const fi = frontierIndex(p);
   const mastered = SKILLS.slice(0, fi);
   if (fi >= SKILLS.length) {
@@ -20,6 +20,12 @@ export function nextProblem(p: Progress, rng: Rng = defaultRng, opts: { stretch?
   const current = SKILLS[fi];
   const st = getState(p, current.id);
   const r = rng();
+  // A new topic waits for its lesson: until then, review finished topics (mostly the latest).
+  const waitingForLesson = opts.lessonsSeen !== undefined && !opts.lessonsSeen.includes(current.id);
+  if (waitingForLesson && mastered.length > 0) {
+    const sk = rng() < 0.6 ? mastered[mastered.length - 1] : pick(rng, mastered.slice(-6));
+    return makeProblem(sk.id, sk.maxLevel, rng);
+  }
   if (mastered.length > 0 && r < 0.2) {
     // Review, biased toward recent topics.
     const recent = mastered.slice(-6);

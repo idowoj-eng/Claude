@@ -9,6 +9,7 @@ import { play } from '../lib/sound';
 import { ProblemView } from '../ui/ProblemView';
 import { useQuestion } from '../ui/useQuestion';
 import { TopBar } from '../ui/TopBar';
+import { Lesson } from '../lessons/Lesson';
 
 const HP = 8;
 const BOSS_HP = 12;
@@ -26,6 +27,13 @@ export function Battle({ onExit, onReplay }: { onExit: () => void; onReplay: () 
   const updateProfile = useStore((s) => s.updateProfile);
 
   const [boss] = useState(profile.bossPending);
+  const markLessonSeen = useStore((s) => s.markLessonSeen);
+  // A new topic starts with its lesson (boss battles first finish off the old topic).
+  const [lessonFor, setLessonFor] = useState<string | null>(() => {
+    const fi = frontierIndex(profile.progress);
+    const id = SKILLS[fi]?.id;
+    return !profile.bossPending && id && !profile.lessonsSeen.includes(id) ? id : null;
+  });
   const [enemy] = useState(() => pickEnemy(profile));
   const maxHp = boss ? BOSS_HP : HP;
   const [hp, setHp] = useState(maxHp);
@@ -39,15 +47,17 @@ export function Battle({ onExit, onReplay }: { onExit: () => void; onReplay: () 
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   const later = (fn: () => void, ms: number) => { timers.current.push(window.setTimeout(fn, ms)); };
 
-  const progress = () => useStore.getState().profiles.find((p) => p.id === profile.id)!.progress;
-  const q = useQuestion(() => nextProblem(progress()));
+  const latest = () => useStore.getState().profiles.find((p) => p.id === profile.id)!;
+  const progress = () => latest().progress;
+  const pick = () => nextProblem(progress(), undefined, { lessonsSeen: latest().lessonsSeen });
+  const q = useQuestion(pick);
   const [showHint, setShowHint] = useState(false);
 
   const mine = profile.monsters[profile.active] ?? profile.monsters[0];
   const grade = SKILLS[Math.min(frontierIndex(profile.progress), SKILLS.length - 1)].grade;
   const enemyStage = boss ? 3 : grade >= 5 ? 3 : grade >= 3 ? 2 : 1;
 
-  const nextQ = () => { setShowHint(false); setAnim('idle'); q.load(nextProblem(progress())); };
+  const nextQ = () => { setShowHint(false); setAnim('idle'); q.load(pick()); };
 
   const win = () => {
     setWon(true);
@@ -101,6 +111,13 @@ export function Battle({ onExit, onReplay }: { onExit: () => void; onReplay: () 
       }
     }
   };
+
+  if (lessonFor) {
+    return (
+      <Lesson skillId={lessonFor} onExit={onExit}
+        onDone={() => { markLessonSeen(lessonFor); setLessonFor(null); q.load(nextProblem(progress(), undefined, { lessonsSeen: [...latest().lessonsSeen, lessonFor] })); }} />
+    );
+  }
 
   if (won) {
     return (

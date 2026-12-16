@@ -76,5 +76,49 @@ export function Visual({ v }: { v: V }) {
           <text x="29" y="42" textAnchor="middle" fontSize="10" fontWeight="bold">{v.height}</text>
         </svg>
       );
+    case 'line': {
+      const span = v.max - v.min;
+      const x = (n: number) => 6 + ((n - v.min) / span) * 188;
+      const every = span <= 20 ? 1 : span <= 50 ? 5 : 10;
+      const ticks = [];
+      for (let n = v.min; n <= v.max; n++) {
+        if (n % every !== 0 && n !== v.min && n !== v.max) continue;
+        ticks.push(
+          <g key={n}>
+            <line x1={x(n)} y1="44" x2={x(n)} y2="52" stroke="#2a1f3d" strokeWidth="1" />
+            <text x={x(n)} y="62" textAnchor="middle" fontSize="7" fontWeight={n === 0 ? 'bold' : 'normal'}>{n < 0 ? `−${-n}` : n}</text>
+          </g>,
+        );
+      }
+      return (
+        <svg viewBox="0 0 200 66" className="visual line">
+          <line x1="4" y1="48" x2="196" y2="48" stroke="#2a1f3d" strokeWidth="1.5" />
+          {ticks}
+          {(v.hops ?? []).map(([a, b], i) => {
+            const mid = (x(a) + x(b)) / 2, h = Math.min(40, 10 + Math.abs(x(b) - x(a)) * 0.35);
+            return (
+              <g key={i}>
+                <path d={`M${x(a)} 46 Q${mid} ${46 - h} ${x(b)} 46`} fill="none" stroke={i % 2 ? '#ff9f43' : '#6c3ce0'} strokeWidth="2" markerEnd="url(#arrow)" />
+                <circle cx={x(a)} cy="48" r="2.5" fill="#6c3ce0" />
+                <circle cx={x(b)} cy="48" r="3" fill="#2ec27e" />
+              </g>
+            );
+          })}
+          <defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6 Z" fill="#2a1f3d" /></marker></defs>
+        </svg>
+      );
+    }
+    case 'column': {
+      const width = Math.max(...v.rows.map((r) => r.length), (v.result ?? '').length) + 1;
+      const pad = (t: string) => t.padStart(width, '\u00a0');
+      return (
+        <div className="visual column" dir="ltr">
+          {v.carry && <div className="carry">{pad(v.carry + '\u00a0')}</div>}
+          {v.rows.map((r, i) => <div key={i}>{i === v.rows.length - 1 ? v.op : '\u00a0'}{pad(r).slice(1)}</div>)}
+          <div className="col-line" />
+          <div className="col-result">{v.result ? pad(v.result) : '\u00a0'}</div>
+        </div>
+      );
+    }
   }
 }

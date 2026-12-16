@@ -8,7 +8,9 @@ export type Visual =
   | { kind: 'fraction'; num: number; den: number } // pie split into den parts, num coloured
   | { kind: 'rect'; w: number; h: number; grid?: boolean } // rectangle with side labels
   | { kind: 'triangle'; base: number; height: number }
-  | { kind: 'groups'; groups: number; each: number }; // equal groups (multiplication)
+  | { kind: 'groups'; groups: number; each: number } // equal groups (multiplication)
+  | { kind: 'line'; min: number; max: number; hops?: [number, number][] } // number line with jumps
+  | { kind: 'column'; rows: string[]; op: '+' | '−'; result?: string; carry?: string }; // column arithmetic
 
 export type AnswerKind = 'int' | 'decimal' | 'fraction' | 'choice';
 

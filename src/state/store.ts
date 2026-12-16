@@ -21,6 +21,8 @@ export interface Profile {
   /** A topic was just finished: the next battle is a boss. */
   bossPending: boolean;
   bossesBeaten: number;
+  /** Topics whose lesson he has finished. A new topic's problems wait until its lesson is done. */
+  lessonsSeen: string[];
 }
 
 export interface Settings {
@@ -46,6 +48,7 @@ interface State {
   updateProfile: (id: string, fn: (p: Profile) => Profile) => void;
   /** Record an answer; returns true when this answer finished the topic. */
   answer: (problem: Problem, correct: boolean, seconds: number) => boolean;
+  markLessonSeen: (skillId: string) => void;
   addCoins: (n: number) => void;
   addPlaySeconds: (sec: number) => void;
   setSettings: (s: Partial<Settings>) => void;
@@ -53,7 +56,17 @@ interface State {
   importData: (data: unknown) => boolean;
 }
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
+
+/**
+ * Fill in fields added in later versions. Topics already finished before lessons existed
+ * count as seen, so only the current and future topics get lessons.
+ */
+export function withDefaults(p: Profile): Profile {
+  if (Array.isArray(p.lessonsSeen)) return p;
+  const done = Object.entries(p.progress ?? {}).filter(([, s]) => s.mastered).map(([id]) => id);
+  return { ...p, lessonsSeen: done };
+}
 
 const newId = () => Math.random().toString(36).slice(2, 10);
 
@@ -72,7 +85,7 @@ export const useStore = create<State>()(
         addProfile: (name, avatar) => {
           const p: Profile = {
             id: newId(), name, avatar, coins: 0, monsters: [{ species: avatar, level: 1 }], active: 0,
-            progress: {}, bestBlitz: 0, playLog: {}, bossPending: false, bossesBeaten: 0,
+            progress: {}, bestBlitz: 0, playLog: {}, bossPending: false, bossesBeaten: 0, lessonsSeen: [],
           };
           set((s) => ({ profiles: [...s.profiles, p], currentId: p.id }));
         },
@@ -91,6 +104,7 @@ export const useStore = create<State>()(
           });
           return finished;
         },
+        markLessonSeen: (skillId) => updateCurrent((p) => (p.lessonsSeen.includes(skillId) ? p : { ...p, lessonsSeen: [...p.lessonsSeen, skillId] })),
         addCoins: (n) => updateCurrent((p) => ({ ...p, coins: p.coins + n })),
         addPlaySeconds: (sec) => updateCurrent((p) => {
           const d = today();
@@ -105,7 +119,7 @@ export const useStore = create<State>()(
         importData: (data) => {
           const d = data as { app?: string; state?: Partial<State> };
           if (d?.app !== 'math-monsters' || !Array.isArray(d.state?.profiles)) return false;
-          set({ profiles: d.state!.profiles as Profile[], settings: { ...get().settings, ...(d.state!.settings ?? {}) }, currentId: undefined });
+          set({ profiles: (d.state!.profiles as Profile[]).map(withDefaults), settings: { ...get().settings, ...(d.state!.settings ?? {}) }, currentId: undefined });
           return true;
         },
       };
@@ -113,6 +127,12 @@ export const useStore = create<State>()(
     {
       name: 'math-monsters',
       version: SAVE_VERSION,
+      // Older saves: add fields that did not exist yet, keeping all progress.
+      migrate: (persisted) => {
+        const st = persisted as { profiles?: Profile[] };
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        return { ...st, profiles: (st.profiles ?? []).map(withDefaults) } as any;
+      },
       partialize: (s) => ({ profiles: s.profiles, currentId: s.currentId, settings: s.settings, extraTime: s.extraTime }),
     },
   ),

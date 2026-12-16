@@ -12,6 +12,7 @@ import { Blitz } from './modes/Blitz';
 import { Shop } from './meta/Shop';
 import { Collection } from './meta/Collection';
 import { Parent } from './parent/Parent';
+import { Library } from './lessons/Library';
 
 const TICK = 5; // seconds between play-time saves
 
@@ -61,6 +62,7 @@ export default function App() {
     case 'blitz': body = <Blitz key={round} onExit={exit} onReplay={replay} />; break;
     case 'shop': body = <Shop onExit={exit} />; break;
     case 'collection': body = <Collection onExit={exit} />; break;
+    case 'lessons': body = <Library key={round} onExit={exit} />; break;
     default: body = <Home go={(s) => { setRound((r) => r + 1); setScreen(s); }} onParent={() => setParent(true)} />;
   }
 

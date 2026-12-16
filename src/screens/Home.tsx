@@ -6,7 +6,7 @@ import { stageFor } from '../monsters/species';
 import { play } from '../lib/sound';
 import { SpeakButton } from '../ui/SpeakButton';
 
-export type Screen = 'battle' | 'merge' | 'blitz' | 'shop' | 'collection';
+export type Screen = 'battle' | 'merge' | 'blitz' | 'shop' | 'collection' | 'lessons';
 
 const GRADE_LABEL = ['א', 'ב', 'ג', 'ד', 'ה', 'ו'];
 
@@ -17,6 +17,7 @@ export function Home({ go, onParent }: { go: (s: Screen) => void; onParent: () =
   const mine = p.monsters[p.active] ?? p.monsters[0];
   const fi = frontierIndex(p.progress);
   const current = SKILLS[Math.min(fi, SKILLS.length - 1)];
+  const newLesson = fi < SKILLS.length && !p.lessonsSeen.includes(current.id);
 
   const btn = (s: Screen, icon: string, label: string, cls = '') => (
     <button className={`mode-btn ${cls}`} onClick={() => { play('tap'); go(s); }}>
@@ -44,6 +45,7 @@ export function Home({ go, onParent }: { go: (s: Screen) => void; onParent: () =
         {btn('blitz', '⏱️', 'מהירות')}
         {btn('shop', '🥚', 'חנות')}
         {btn('collection', '📖', 'אוסף')}
+        {btn('lessons', '🎓', 'שיעורים', newLesson ? 'glow' : '')}
       </div>
 
       <div className="journey">
