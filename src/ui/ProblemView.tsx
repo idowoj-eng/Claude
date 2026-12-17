@@ -28,7 +28,7 @@ export function ProblemView({ problem, input, setInput, onSubmit, feedback, show
   const busy = feedback === 'right' || feedback === 'reveal';
 
   return (
-    <div className={`problem ${problem.kind === 'choice' || choices ? 'chosen' : 'typed'}`} data-answer={import.meta.env.DEV ? problem.answer : undefined} data-kind={import.meta.env.DEV ? problem.kind : undefined}>
+    <div className={`problem ${problem.kind === 'choice' || choices ? 'chosen' : 'typed'}`} data-answer={import.meta.env.DEV ? problem.answer : undefined} data-kind={import.meta.env.DEV ? problem.kind : undefined} data-skill={import.meta.env.DEV ? problem.skillId : undefined}>
       <div className="instruction">
         <SpeakButton text={`${problem.say} ${mathToHebrew(problem.text)}`} />
         <span>{problem.say}</span>

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { withDefaults, type Profile } from './store';
+import { finishesGrade, useStore, withDefaults, type Profile } from './store';
+import { SKILLS } from '../curriculum/skills';
+import { newSkillState, type Progress } from '../engine/adaptive';
 
 describe('saved data from before lessons existed', () => {
   it('keeps progress and counts already-finished topics as taught', () => {
@@ -11,5 +13,42 @@ describe('saved data from before lessons existed', () => {
     expect(p.lessonsSeen).toEqual(['count']);
     expect(p.coins).toBe(5);
     expect(withDefaults(p)).toBe(p);
+  });
+});
+
+describe('Part B fields', () => {
+  it('fills the board and stars on old saves, and leaves complete profiles alone', () => {
+    const old = { id: 'a', name: 'x', avatar: 'blob', coins: 0, monsters: [], active: 0, bestBlitz: 0, playLog: {}, bossPending: false, bossesBeaten: 0, progress: {}, lessonsSeen: ['count'] } as unknown as Profile;
+    const p = withDefaults(old);
+    expect(p.board).toHaveLength(9);
+    expect(p.stars).toEqual({});
+    expect(p.lessonsSeen).toEqual(['count']);
+    expect(withDefaults(p)).toBe(p);
+  });
+  it('flags the world boss only for the last topic of a grade', () => {
+    const g1 = SKILLS.filter((s) => s.grade === 1);
+    const progress: Progress = {};
+    g1.slice(0, -1).forEach((s) => { progress[s.id] = { ...newSkillState(), mastered: true }; });
+    expect(finishesGrade(progress, g1[g1.length - 1].id)).toBe(1);
+    expect(finishesGrade({}, g1[0].id)).toBeNull();
+  });
+});
+
+describe('store actions', () => {
+  it('daily gift once a day, best stars kept, tiles until the board is full', () => {
+    const st = useStore.getState();
+    st.addProfile('t', 'blob');
+    expect(useStore.getState().claimGift()).toBe(true);
+    expect(useStore.getState().claimGift()).toBe(false);
+    expect(useStore.getState().recordWin('count', 3, false)).toBe('silver');
+    expect(useStore.getState().recordWin('count', 1, false)).toBe('wood');
+    expect(useStore.getState().recordWin('count', 1, true)).toBe('gold');
+    const cur = () => useStore.getState().profiles.find((p) => p.id === useStore.getState().currentId)!;
+    expect(cur().stars!.count).toBe(3);
+    expect(cur().winStreak).toBe(3);
+    useStore.getState().recordLoss();
+    expect(cur().winStreak).toBe(0);
+    for (let i = 0; i < 7; i++) expect(useStore.getState().addTile(2)).toBe(true); // starts with two 2s
+    expect(useStore.getState().addTile(2)).toBe(false);
   });
 });

@@ -1,14 +1,12 @@
 import { SKILLS } from '../curriculum/skills';
-import { frontierIndex, getState } from '../engine/adaptive';
+import { frontierIndex } from '../engine/adaptive';
 import { useCurrent, useStore } from '../state/store';
 import { Monster } from '../monsters/Monster';
 import { stageFor } from '../monsters/species';
 import { play } from '../lib/sound';
 import { SpeakButton } from '../ui/SpeakButton';
 
-export type Screen = 'battle' | 'merge' | 'blitz' | 'shop' | 'collection' | 'lessons';
-
-const GRADE_LABEL = ['א', 'ב', 'ג', 'ד', 'ה', 'ו'];
+export type Screen = 'map' | 'board' | 'battle' | 'merge' | 'blitz' | 'shop' | 'collection' | 'lessons';
 
 /** Main menu: big picture buttons and a map of his journey through the grades. */
 export function Home({ go, onParent }: { go: (s: Screen) => void; onParent: () => void }) {
@@ -36,11 +34,11 @@ export function Home({ go, onParent }: { go: (s: Screen) => void; onParent: () =
 
       <div className="hero">
         <Monster species={mine.species} stage={stageFor(mine.level) as 1 | 2 | 3} size={150} className="bob" />
-        {p.bossPending && <div className="boss-alert" onClick={() => go('battle')}>👑 ⚔️</div>}
+        {p.bossPending && <div className="boss-alert" onClick={() => go('map')}>👑 ⚔️</div>}
       </div>
 
       <div className="modes">
-        {btn('battle', '⚔️', 'קרב', 'main')}
+        {btn('map', '⚔️', 'קרב', 'main')}
         {btn('merge', '🧩', 'מיזוג')}
         {btn('blitz', '⏱️', 'מהירות')}
         {btn('shop', '🥚', 'חנות')}
@@ -48,24 +46,9 @@ export function Home({ go, onParent }: { go: (s: Screen) => void; onParent: () =
         {btn('lessons', '🎓', 'שיעורים', newLesson ? 'glow' : '')}
       </div>
 
-      <div className="journey">
-        {GRADE_LABEL.map((g, gi) => {
-          const skills = SKILLS.filter((s) => s.grade === gi + 1);
-          const done = skills.filter((s) => getState(p.progress, s.id).mastered).length;
-          const here = current.grade === gi + 1 && fi < SKILLS.length;
-          return (
-            <div key={g} className={`island ${here ? 'here' : ''} ${done === skills.length ? 'done' : ''}`}>
-              <div className="island-label">{g}</div>
-              <div className="island-dots">
-                {skills.map((s) => {
-                  const st = getState(p.progress, s.id);
-                  return <span key={s.id} className={st.mastered ? 'on' : s.id === current.id ? 'now' : ''} />;
-                })}
-              </div>
-              {here && <div className="you-are-here">{current.icon}</div>}
-            </div>
-          );
-        })}
+      <div className="journey-now">
+        <span className="topic-icon">{current.icon}</span>
+        <span className="stars-total">⭐ {Object.values(p.stars ?? {}).reduce((a, b) => a + b, 0)}</span>
         <SpeakButton text={`עכשיו לומדים: ${current.name}`} />
       </div>
 

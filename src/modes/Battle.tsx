@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { nextProblem } from '../engine/session';
 import { fastLimit, frontierIndex } from '../engine/adaptive';
-import { SKILLS } from '../curriculum/skills';
+import { SKILLS, SKILL_BY_ID, makeProblem } from '../curriculum/skills';
 import { bubbleChoices } from '../curriculum/answer';
 import type { Problem } from '../curriculum/types';
 import { Monster } from '../monsters/Monster';
 import { SPECIES_BY_ID, stageFor } from '../monsters/species';
-import { hatchEgg, useCurrent, useStore, type Profile } from '../state/store';
+import { useCurrent, useStore, type Profile } from '../state/store';
+import { boardMult, emptyBoard, SKIN_BY_ID, totalStars, unlockedSkins, type ChestKind, type Skin } from '../meta/board';
+import { Chest } from '../meta/Chest';
 import { play } from '../lib/sound';
 import { speak } from '../lib/speech';
 import { playMusic, setFeverMusic, stopMusic } from '../lib/music';
@@ -20,12 +22,18 @@ import {
   BOSS_HP, ENEMY_HP, FEVER_AT, SUPER_PER_ANSWER, SUPER_PER_HIT,
   answerPower, comboMult, enemyChargeSeconds, monsterStats, starsFor, superForShape, type Grade,
 } from '../battle/physics';
-import { worldForGrade, type World } from '../worlds/worlds';
+import { WORLDS, worldForGrade, worldForSkill, type World } from '../worlds/worlds';
 
 const TAP_SAY = 'הקישו על המסך!';
 const SUPER_SAY = 'הקישו על הכפתור הזוהר!';
 /** Every 3rd problem is typed on the keypad, so he still works answers out. */
 const KEYPAD_EVERY = 3;
+/** Every 3rd right answer drops a "2" tile for the power board. */
+const TILE_EVERY = 3;
+/** World bosses are tougher than topic bosses. */
+const WORLD_BOSS_HP = 1.4;
+/** One crash takes at most this share of the enemy's HP: at least 3 right answers per battle. */
+const MAX_HIT_SHARE = 0.34;
 
 type Choice = { value: string; state: 'live' | 'wrong' | 'glow' };
 
@@ -45,7 +53,7 @@ function pickEnemy(p: Profile, world: World) {
  *  battles still build up to FEVER and supers. Keyed by profile so kids don't share them. */
 const carry = new Map<string, { combo: number; superBar: number }>();
 
-export function Battle({ onExit, onReplay }: { onExit: () => void; onReplay: () => void }) {
+export function Battle({ onExit, onReplay, reviewSkill }: { onExit: () => void; onReplay: () => void; reviewSkill?: string }) {
   const profile = useCurrent()!;
   const answer = useStore((s) => s.answer);
   const addCoins = useStore((s) => s.addCoins);
@@ -53,19 +61,35 @@ export function Battle({ onExit, onReplay }: { onExit: () => void; onReplay: () 
   const markLessonSeen = useStore((s) => s.markLessonSeen);
   const setSettings = useStore((s) => s.setSettings);
   const musicOn = useStore((s) => s.settings.music !== false);
+  const addTile = useStore((s) => s.addTile);
+  const recordWin = useStore((s) => s.recordWin);
+  const recordLoss = useStore((s) => s.recordLoss);
 
-  const [boss] = useState(profile.bossPending);
+  // A review battle (a finished topic picked on the map) has no boss and no lesson.
+  const [boss] = useState(!reviewSkill && profile.bossPending);
+  const [worldBoss] = useState(boss ? profile.worldBossPending : undefined);
   const [lessonFor, setLessonFor] = useState<string | null>(() => {
+    if (reviewSkill) return null;
     const id = SKILLS[frontierIndex(profile.progress)]?.id;
     return !profile.bossPending && id && !profile.lessonsSeen.includes(id) ? id : null;
   });
   const mine = profile.monsters[profile.active] ?? profile.monsters[0];
-  const grade = SKILLS[Math.min(frontierIndex(profile.progress), SKILLS.length - 1)].grade;
-  const [world] = useState(() => worldForGrade(grade));
+  const startFi = useRef(frontierIndex(profile.progress)).current;
+  /** The topic this battle's stars go to: the review topic, the topic a boss closes, or the current one. */
+  const [starSkill] = useState(() => reviewSkill ?? SKILLS[Math.max(0, Math.min(boss ? startFi - 1 : startFi, SKILLS.length - 1))].id);
+  const grade = SKILLS[Math.min(startFi, SKILLS.length - 1)].grade;
+  const [world] = useState(() => (reviewSkill ? worldForSkill(reviewSkill) : worldBoss ? worldForGrade(worldBoss) : worldForGrade(grade)));
+  const [skin] = useState<Skin | undefined>(() => SKIN_BY_ID[profile.activeSkin ?? 'classic']);
+  const [skinsBefore] = useState(() => unlockedSkins(totalStars(profile.stars)).length);
+  const [newSkin, setNewSkin] = useState<Skin | null>(null);
+  const [chest, setChest] = useState<ChestKind | null>(null);
+  const [reveal, setReveal] = useState<World | null>(null);
+  const [tileToast, setTileToast] = useState(0);
+  const rightCount = useRef(0);
   const [enemy] = useState(() => pickEnemy(profile, world));
   const [stats] = useState(() => monsterStats(mine.level));
   const superKind = superForShape(SPECIES_BY_ID[mine.species]?.shape ?? 'round');
-  const maxHp = Math.round((boss ? BOSS_HP : ENEMY_HP) * stats.enemyHpMult);
+  const maxHp = Math.round((boss ? BOSS_HP : ENEMY_HP) * stats.enemyHpMult * (worldBoss ? WORLD_BOSS_HP : 1));
   const enemyStage = (boss ? 3 : grade >= 5 ? 3 : grade >= 3 ? 2 : 1) as 1 | 2 | 3;
 
   const [hp, setHp] = useState(maxHp);
@@ -88,7 +112,6 @@ export function Battle({ onExit, onReplay }: { onExit: () => void; onReplay: () 
   const [furious, setFurious] = useState(false);
   const [knockout, setKnockout] = useState(false);
   const [stars, setStars] = useState<1 | 2 | 3>(1);
-  const [reward, setReward] = useState<{ species: string; isNew: boolean } | null>(null);
   const [result, setResult] = useState<'fight' | 'won' | 'lost'>('fight');
   const [showHint, setShowHint] = useState(false);
   const arena = useRef<SpinArenaHandle>(null);
@@ -99,7 +122,10 @@ export function Battle({ onExit, onReplay }: { onExit: () => void; onReplay: () 
 
   const latest = () => useStore.getState().profiles.find((p) => p.id === profile.id)!;
   const progress = () => latest().progress;
-  const pick = () => nextProblem(progress(), undefined, { lessonsSeen: latest().lessonsSeen });
+  const pick = () => (reviewSkill
+    ? makeProblem(reviewSkill, Math.max(1, SKILL_BY_ID[reviewSkill].maxLevel - Math.floor(Math.random() * 2)))
+    : nextProblem(progress(), undefined, { lessonsSeen: latest().lessonsSeen }));
+  const [bMult] = useState(() => boardMult(profile.board ?? emptyBoard()));
   const q = useQuestion(pick);
 
   // Music: the world's theme (boss theme for bosses), faster in FEVER.
@@ -161,6 +187,13 @@ export function Battle({ onExit, onReplay }: { onExit: () => void; onReplay: () 
       q.setFeedback('right');
       play('correct');
       addSuper(SUPER_PER_ANSWER);
+      rightCount.current += 1;
+      if (rightCount.current % TILE_EVERY === 0) {
+        if (!addTile(2)) { addCoins(2); setEarned((e) => e + 2); }
+        play('tileDrop');
+        setTileToast((t) => t + 1);
+        later(() => setTileToast(0), 1200);
+      }
       const fast = tryNo === 0 && seconds <= fastLimit(q.problem.skillId, q.problem.level);
       arm(answerPower(true, fast, tryNo === 0 ? c : 1));
       return;
@@ -206,14 +239,18 @@ export function Battle({ onExit, onReplay }: { onExit: () => void; onReplay: () 
   };
 
   const win = () => {
-    setStars(starsFor(heartsLost.current, perfects.current));
+    const st = starsFor(heartsLost.current, perfects.current);
+    setStars(st);
     setResult('won');
     play('win');
+    setChest(recordWin(starSkill, st, boss));
+    const after = unlockedSkins(totalStars(latest().stars));
+    if (after.length > skinsBefore) setNewSkin(after[after.length - 1]);
     if (boss) {
-      const p = latest();
-      const res = hatchEgg(p);
-      updateProfile(profile.id, () => ({ ...res.profile, bossPending: false, bossesBeaten: p.bossesBeaten + 1 }));
-      setReward({ species: res.species, isNew: res.isNew });
+      updateProfile(profile.id, (p) => ({
+        ...p, bossPending: false, bossesBeaten: p.bossesBeaten + 1,
+        ...(worldBoss ? { worldBossPending: undefined, worldsBeaten: Math.max(p.worldsBeaten ?? 0, worldBoss) } : {}),
+      }));
     }
   };
 
@@ -225,6 +262,7 @@ export function Battle({ onExit, onReplay }: { onExit: () => void; onReplay: () 
     setSuperBar(0);
     if (heartsRef.current <= 0) {
       setResult('lost');
+      recordLoss();
       speak('כמעט! בואו ננסה שוב');
     }
   };
@@ -252,14 +290,13 @@ export function Battle({ onExit, onReplay }: { onExit: () => void; onReplay: () 
       <div className="screen result">
         <TopBar onBack={onExit} />
         <div className="celebrate">
-          <Monster species={mine.species} stage={stage} size={reward ? 120 : 170} className="dance" />
+          <Monster species={mine.species} stage={stage} size={170} className="dance" />
           <div className="stars-row">{[1, 2, 3].map((n) => <span key={n} className={`star ${n <= stars ? 'on' : ''}`} style={{ animationDelay: `${0.25 + n * 0.3}s` }}>⭐</span>)}</div>
           <div className="earned">+{earned} 🪙</div>
-          {reward && (
-            <div className="reward">
-              <div className="egg-open">🥚✨</div>
-              <Monster species={reward.species} size={120} className="pop" />
-              <div className="reward-name">{reward.isNew ? `${SPECIES_BY_ID[reward.species].name} הצטרף!` : `${SPECIES_BY_ID[reward.species].name} עלה רמה!`}</div>
+          {newSkin && !chest && !reveal && (
+            <div className="new-skin">
+              <span className="skin-swatch spin" style={{ background: `conic-gradient(${newSkin.colors.join(', ')}, ${newSkin.colors[0]})` }} />
+              <span>!סביבון חדש</span>
             </div>
           )}
         </div>
@@ -267,6 +304,20 @@ export function Battle({ onExit, onReplay }: { onExit: () => void; onReplay: () 
           <button className="btn big primary" onClick={onExit} aria-label="בית">🏠</button>
           <button className="btn big go" onClick={onReplay} aria-label="עוד קרב">⚔️</button>
         </div>
+        {chest && (
+          <Chest kind={chest} onDone={() => {
+            setChest(null);
+            const next = worldBoss ? WORLDS[worldBoss] : undefined; // WORLDS[g] is grade g+1
+            if (next) { setReveal(next); play('worldReveal'); speak(`עולם חדש: ${next.name}!`); }
+          }} />
+        )}
+        {reveal && (
+          <div className="world-reveal" style={{ background: `radial-gradient(circle, ${reveal.sky[1]}, ${reveal.sky[0]})` }} onClick={() => setReveal(null)}>
+            <div className="reveal-emoji">{reveal.emoji}</div>
+            <div className="reveal-name">!עולם חדש<br />{reveal.name}</div>
+            <button className="btn huge go" onClick={() => setReveal(null)} aria-label="המשך">✔</button>
+          </div>
+        )}
       </div>
     );
   }
@@ -296,13 +347,14 @@ export function Battle({ onExit, onReplay }: { onExit: () => void; onReplay: () 
     <div className={`screen battle battle3 ${fever ? 'fever' : ''}`}
       onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('button')) arena.current?.tap(); }}>
       <TopBar onBack={onExit}>
+        {bMult > 1.01 && <div className="power-badge">⚡×{bMult.toFixed(1)}</div>}
         {combo >= 2 && <div key={combo} className={`combo-badge static ${fever ? 'fever' : ''}`}>🔥×{combo}</div>}
         <button className="btn icon mute" onClick={() => setSettings({ music: !musicOn })} aria-label="מוזיקה">{musicOn ? '🎵' : '🔇'}</button>
       </TopBar>
       <div className="arena-wrap">
         <SpinArena
           ref={arena}
-          player={{ species: mine.species, stage }}
+          player={{ species: mine.species, stage, skin: skin?.colors }}
           enemy={{ species: enemy, stage: enemyStage, boss, name: SPECIES_BY_ID[enemy]?.name }}
           world={world}
           armed={power}
@@ -312,7 +364,8 @@ export function Battle({ onExit, onReplay }: { onExit: () => void; onReplay: () 
           chargeSeconds={enemyChargeSeconds(q.problem.skillId, q.problem.level, boss, furious)}
           hp={hp} maxHp={maxHp} hearts={hearts} maxHearts={stats.hearts}
           onPlayerHit={onPlayerHit}
-          dmgMult={stats.dmgMult * comboMult(combo)}
+          dmgMult={stats.dmgMult * comboMult(combo) * bMult}
+          maxHit={Math.ceil(maxHp * MAX_HIT_SHARE)}
           fever={fever}
           furious={furious}
           superKind={superKind}
@@ -327,6 +380,7 @@ export function Battle({ onExit, onReplay }: { onExit: () => void; onReplay: () 
         />
         {newTopic && <div className="banner">🎉 {newTopic} 🎉</div>}
         {banner && <div className="banner big">{banner}</div>}
+        {tileToast > 0 && <div className="tile-toast"><span className="tile t2">2</span> ⚙️</div>}
       </div>
       <div className={`problem-area ${waitingTap ? 'dim' : ''}`}>
         <ProblemView problem={q.problem} input={q.input} setInput={q.setInput} onSubmit={submit} feedback={q.feedback} showHint={showHint}

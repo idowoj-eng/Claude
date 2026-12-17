@@ -10,13 +10,16 @@ import {
 } from './physics';
 
 export interface SpinArenaProps {
-  player: { species: string; stage: 1 | 2 | 3 };
+  /** skin: colours of his top's spinning base (unlocked by stars). */
+  player: { species: string; stage: 1 | 2 | 3; skin?: string[] };
   enemy: { species: string; stage: 1 | 2 | 3; boss?: boolean; sleepy?: boolean; name?: string };
   world: World;
   /** A right answer is waiting for the tap: its power (0 = nothing to do). */
   armed: number;
   /** The tap (or the automatic dash) started his dash. */
   onDash: (grade: Grade) => void;
+  /** Most damage one crash can do, so every battle takes a few answers however strong he is. */
+  maxHit?: number;
   /** fromSuper: the hit came from a super, which never lands the final blow (a right answer must). */
   onHit: (dmg: number, grade: Grade, fromSuper: boolean) => void;
   enemyAttacks: boolean;
@@ -217,7 +220,7 @@ export const SpinArena = forwardRef<SpinArenaHandle, SpinArenaProps>(function Sp
     const isFrozen = s.t < s.frozenUntil;
     let mult = (p.dmgMult ?? 1) * (s.dashGrade === 'perfect' ? PERFECT_MULT : 1) * (isFrozen ? 2 : 1);
     if (s.superActive === 'fire') mult *= 1.4;
-    const dmg = damage(s.dashPower, mult);
+    const dmg = Math.min(damage(s.dashPower, mult), p.maxHit ?? Infinity);
     void speed;
     s.stunUntil = s.t + 1.6;
     s.charge = 0;
@@ -468,10 +471,11 @@ export const SpinArena = forwardRef<SpinArenaHandle, SpinArenaProps>(function Sp
   })), [world]);
 
   const superReady = superFill >= 1 && !!superKind;
-  const top = (species: string, stage: 1 | 2 | 3, r: number, cls: string, flip: boolean, mood: 'happy' | 'hurt' | 'sleep', baseColor: string) => (
+  const skinBg = player.skin && player.skin.length > 1 ? skinGradient(player.skin) : undefined;
+  const top = (species: string, stage: 1 | 2 | 3, r: number, cls: string, flip: boolean, mood: 'happy' | 'hurt' | 'sleep', baseColor: string, bg?: string) => (
     <>
       <div className="top-shadow" style={{ width: r * 2.2 * k, height: r * 2.2 * TILT * k, marginLeft: -r * 1.1 * k, marginTop: -r * 1.1 * TILT * k }} />
-      <div className="top-base" style={{ width: r * 1.8 * k, height: r * 1.8 * k, marginLeft: -r * 0.9 * k, marginTop: -r * 0.9 * k - r * 0.12 * k, ['--base' as string]: baseColor }} />
+      <div className="top-base" style={{ width: r * 1.8 * k, height: r * 1.8 * k, marginLeft: -r * 0.9 * k, marginTop: -r * 0.9 * k - r * 0.12 * k, ['--base' as string]: baseColor, ...(bg ? { background: bg } : {}) }} />
       <div className={`top-body ${cls}`} style={{ width: r * 2 * k, height: r * 2 * k, marginLeft: -r * k, marginTop: -r * 2.25 * k }}>
         <Monster species={species} stage={stage} size={r * 2 * k} flip={flip} mood={mood} boss={cls.includes('boss')} />
       </div>
@@ -512,7 +516,7 @@ export const SpinArena = forwardRef<SpinArenaHandle, SpinArenaProps>(function Sp
       </div>
       {Array.from({ length: TRAIL - 1 }, (_, i) => (
         <div key={`t${i}`} className="top trail-top" ref={(el) => { trailEls.current[i] = el; }} style={{ display: 'none' }}>
-          {top(player.species, player.stage, PLAYER_R, '', true, 'happy', '#ffd23f')}
+          {top(player.species, player.stage, PLAYER_R, '', true, 'happy', '#ffd23f', skinBg)}
         </div>
       ))}
       {[0, 1].map((i) => (
@@ -521,7 +525,7 @@ export const SpinArena = forwardRef<SpinArenaHandle, SpinArenaProps>(function Sp
         </div>
       ))}
       <div className={`top player-top ${playerHurt ? 'hurt' : ''} ${props.armed > 0 ? 'charged' : ''} ${fever ? 'fever' : ''}`} ref={playerEl}>
-        {top(player.species, player.stage, PLAYER_R, '', true, playerHurt ? 'hurt' : 'happy', fever ? '#ff4d6d' : '#ffd23f')}
+        {top(player.species, player.stage, PLAYER_R, '', true, playerHurt ? 'hurt' : 'happy', fever ? '#ff4d6d' : '#ffd23f', fever ? undefined : skinBg)}
       </div>
 
       <div className="fx-host" ref={fxHost} />
@@ -552,3 +556,14 @@ export const SpinArena = forwardRef<SpinArenaHandle, SpinArenaProps>(function Sp
     </div>
   );
 });
+
+/** A spinning-base pattern from a skin's colours, with white and dark stripes so the spin shows. */
+function skinGradient(colors: string[]): string {
+  const stops: string[] = [];
+  const n = colors.length * 2;
+  colors.concat(colors).forEach((c, i) => {
+    const a = (i / n) * 100;
+    stops.push(`${c} ${a}%`, `${i % 2 ? '#2a1f3d' : '#fff'} ${a + 100 / n * 0.35}%`, `${c} ${a + 100 / n * 0.7}%`);
+  });
+  return `conic-gradient(${stops.join(', ')}, ${colors[0]} 100%)`;
+}

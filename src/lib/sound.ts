@@ -56,6 +56,11 @@ const SOUNDS = {
   fever: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.06, 0.12, 'square', 0.05)),
   thud: () => { tone(70, 0, 0.4, 'sine', 0.25); tone(50, 0.02, 0.5, 'triangle', 0.15); },
   tapReady: () => tone(880, 0, 0.06, 'sine', 0.06),
+  chestShake: () => { tone(140, 0, 0.1, 'square', 0.06); tone(180, 0.06, 0.08, 'square', 0.05); },
+  chestOpen: () => { tone(110, 0, 0.3, 'sawtooth', 0.08); [659, 784, 988, 1319, 1568].forEach((f, i) => tone(f, 0.1 + i * 0.06, 0.2, 'triangle', 0.1)); },
+  worldReveal: () => [392, 523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => tone(f, i * 0.11, 0.3, 'triangle', 0.1)),
+  tileDrop: () => { tone(700, 0, 0.06, 'sine', 0.08); tone(1050, 0.05, 0.1, 'sine', 0.07); },
+  nope: () => { tone(260, 0, 0.08, 'square', 0.05); tone(240, 0.08, 0.1, 'square', 0.05); },
 };
 
 export function play(name: keyof typeof SOUNDS) {

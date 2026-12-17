@@ -121,8 +121,8 @@ export function enemyChargeSeconds(skillId: string, level: number, boss = false,
   return base * (furious ? 0.65 : boss ? 0.8 : 1);
 }
 
-export const ENEMY_HP = 15;
-export const BOSS_HP = 24;
+export const ENEMY_HP = 18;
+export const BOSS_HP = 28;
 
 export type SuperKind = 'split' | 'fire' | 'freeze' | 'lightning';
 /** Each body shape has its own super move, so every species has one. */

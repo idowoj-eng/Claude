@@ -14,6 +14,8 @@ import { Shop } from './meta/Shop';
 import { Collection } from './meta/Collection';
 import { Parent } from './parent/Parent';
 import { Library } from './lessons/Library';
+import { WorldMap, type MapTarget } from './meta/WorldMap';
+import { PowerBoard } from './meta/PowerBoard';
 
 const TICK = 5; // seconds between play-time saves
 
@@ -26,6 +28,7 @@ export default function App() {
   const [screen, setScreen] = useState<Screen | 'home'>('home');
   const [parent, setParent] = useState(false);
   const [round, setRound] = useState(0); // bump to restart a mode
+  const [target, setTarget] = useState<MapTarget>({});
   const [onBreak, setOnBreak] = useState(false);
   const sinceBreak = useRef(0);
 
@@ -59,7 +62,9 @@ export default function App() {
   const replay = () => setRound((r) => r + 1);
   let body: JSX.Element;
   switch (screen) {
-    case 'battle': body = <Battle key={round} onExit={exit} onReplay={replay} />; break;
+    case 'map': body = <WorldMap key={round} onExit={exit} onFight={(t) => { setTarget(t); setRound((r) => r + 1); setScreen('board'); }} />; break;
+    case 'board': body = <PowerBoard onExit={() => setScreen('map')} onFight={() => { setRound((r) => r + 1); setScreen('battle'); }} />; break;
+    case 'battle': body = <Battle key={round} reviewSkill={target.review} onExit={() => setScreen('map')} onReplay={() => setScreen('board')} />; break;
     case 'merge': body = <Merge key={round} onExit={exit} onReplay={replay} />; break;
     case 'blitz': body = <Blitz key={round} onExit={exit} onReplay={replay} />; break;
     case 'shop': body = <Shop onExit={exit} />; break;
