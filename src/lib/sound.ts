@@ -35,6 +35,14 @@ const SOUNDS = {
   enemyShot: () => { tone(160, 0, 0.25, 'sawtooth', 0.07); tone(110, 0.1, 0.25, 'sawtooth', 0.06); },
   ouch: () => { tone(300, 0, 0.12, 'square', 0.08); tone(180, 0.1, 0.25, 'square', 0.08); },
   block: () => { tone(1200, 0, 0.06, 'square', 0.05); tone(900, 0.05, 0.1, 'triangle', 0.08); },
+  pop: () => { tone(880, 0, 0.06, 'sine', 0.14); tone(1320, 0.05, 0.12, 'triangle', 0.12); tone(1760, 0.1, 0.12, 'triangle', 0.08); },
+  boing: () => { tone(300, 0, 0.08, 'sine', 0.12); tone(600, 0.04, 0.12, 'sine', 0.1); },
+  dodge: () => { tone(700, 0, 0.06, 'sine', 0.06); tone(400, 0.04, 0.1, 'sine', 0.05); },
+  superReady: () => [523, 784, 1047, 1568].forEach((f, i) => tone(f, i * 0.05, 0.14, 'square', 0.05)),
+  superBurst: () => { tone(200, 0, 0.3, 'sawtooth', 0.07); [600, 900, 1200].forEach((f, i) => tone(f, 0.05 + i * 0.05, 0.2, 'triangle', 0.1)); },
+  freeze: () => [1568, 1319, 1175, 1047].forEach((f, i) => tone(f, i * 0.05, 0.2, 'sine', 0.08)),
+  crit: () => { tone(150, 0, 0.18, 'square', 0.1); tone(90, 0.06, 0.25, 'sawtooth', 0.08); tone(1200, 0.1, 0.15, 'triangle', 0.08); },
+  burn: () => tone(140, 0, 0.18, 'sawtooth', 0.06),
 };
 
 export function play(name: keyof typeof SOUNDS) {

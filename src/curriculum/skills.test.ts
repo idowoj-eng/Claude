@@ -66,3 +66,25 @@ describe('answer checking', () => {
     expect(isCorrect(p, '3')).toBe(false);
   });
 });
+
+describe('answer bubbles', () => {
+  it('give the right answer plus distinct wrong ones, or null when they cannot be bubbles', async () => {
+    const { bubbleChoices } = await import('./answer');
+    let seen = 0;
+    for (const skill of SKILLS) {
+      for (let level = 1; level <= skill.maxLevel; level++) {
+        for (let n = 0; n < 5; n++) {
+          const p = { ...skill.gen(level, makeRng(level * 100 + n)), skillId: skill.id, level };
+          const c = bubbleChoices(p);
+          if (!c) { expect(['fraction', 'decimal', 'int', 'choice']).toContain(p.kind); continue; }
+          seen++;
+          expect(c.length).toBeGreaterThanOrEqual(2);
+          expect(c.length).toBeLessThanOrEqual(4);
+          expect(new Set(c).size).toBe(c.length);
+          expect(c.filter((x) => isCorrect(p, x)).length).toBe(1);
+        }
+      }
+    }
+    expect(seen).toBeGreaterThan(200);
+  });
+});

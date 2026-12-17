@@ -3,6 +3,7 @@ import { EGG_PRICE, MAX_MONSTER_LEVEL, hatchEgg, upgradePrice, useCurrent, useSt
 import { Monster } from '../monsters/Monster';
 import { SPECIES_BY_ID, stageFor } from '../monsters/species';
 import { play } from '../lib/sound';
+import { SUPER_ICON, monsterStats, superForShape } from '../battle/physics';
 import { TopBar } from '../ui/TopBar';
 
 /** Spend coins: hatch eggs for new monsters, or power up the active monster (it evolves at levels 4 and 8). */
@@ -15,6 +16,10 @@ export function Shop({ onExit }: { onExit: () => void }) {
   const mine = p.monsters[p.active] ?? p.monsters[0];
   const price = upgradePrice(mine.level);
   const maxed = mine.level >= MAX_MONSTER_LEVEL;
+  const now = monsterStats(mine.level);
+  const next = monsterStats(Math.min(MAX_MONSTER_LEVEL, mine.level + 1));
+  const superIcon = SUPER_ICON[superForShape(SPECIES_BY_ID[mine.species]?.shape ?? 'round')];
+  const pct = (m: number) => `${Math.round(m * 100)}%`;
 
   const buyEgg = () => {
     if (p.coins < EGG_PRICE || cracking) return;
@@ -58,6 +63,11 @@ export function Shop({ onExit }: { onExit: () => void }) {
             <Monster species={mine.species} stage={stageFor(mine.level) as 1 | 2 | 3} size={140} />
           </div>
           <div className="level-stars">{'⭐'.repeat(mine.level)}<span className="dim">{'⭐'.repeat(MAX_MONSTER_LEVEL - mine.level)}</span></div>
+          <div className="mstats" dir="ltr">
+            <div className="mstat" title="כוח"><span>💥</span>{pct(now.dmgMult)}{!maxed && <b>➜ {pct(next.dmgMult)}</b>}</div>
+            <div className="mstat" title="לבבות"><span>{'❤️'.repeat(now.hearts)}</span>{!maxed && next.hearts > now.hearts && <b>➜ {'❤️'.repeat(next.hearts)}</b>}</div>
+            <div className="mstat" title="מהלך על"><span>{superIcon}</span>{pct(now.superMult)}{!maxed && <b>➜ {pct(next.superMult)}</b>}</div>
+          </div>
           <button className="btn big go" disabled={p.coins < price || maxed} onClick={upgrade}>{maxed ? '👑' : <>⬆️ {price} 🪙</>}</button>
         </div>
       </div>

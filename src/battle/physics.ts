@@ -79,14 +79,19 @@ export function clampDrag(drag: Vec): Vec {
 }
 
 /** Dotted aim line: where the monster will go, until shortly after its first wall bounce. */
-export function predictPath(start: Body, v: Vec, dots = 14): Vec[] {
+export function predictPath(start: Body, v: Vec, dots = 14, bumpers: Body[] = []): Vec[] {
   let b: Body = { ...start, vx: v.x, vy: v.y };
   const out: Vec[] = [];
   let afterBounce = -1;
   for (let i = 1; i <= 90 && out.length < dots; i++) {
     const r = step(b, 1 / 60);
     b = r.body;
-    if (r.bounced && afterBounce < 0) afterBounce = 0;
+    let hitBumper = false;
+    for (const k of bumpers) {
+      const c = bumperCollide(b, k);
+      if (c) { b = c; hitBumper = true; }
+    }
+    if ((r.bounced || hitBumper) && afterBounce < 0) afterBounce = 0;
     if (afterBounce >= 0) afterBounce++;
     if (i % 4 === 0) out.push({ x: b.x, y: b.y });
     if (afterBounce > 18 || speedOf(b) < STOP_SPEED) break;
@@ -98,9 +103,9 @@ export function predictPath(start: Body, v: Vec, dots = 14): Vec[] {
  * Damage of a hit: 1 to about 6. Faster hits and stronger answers do more;
  * a hit after a wall bounce is a 1.5× trick shot.
  */
-export function damage(power: number, speed: number, bounced: boolean): number {
+export function damage(power: number, speed: number, bounced: boolean, mult = 1): number {
   if (speed < 120) return 0;
-  const raw = (1 + (speed / MAX_SPEED) * 2.5) * power * (bounced ? 1.5 : 1);
+  const raw = (1 + (speed / MAX_SPEED) * 2.5) * power * (bounced ? 1.5 : 1) * mult;
   return Math.max(1, Math.round(raw));
 }
 
@@ -122,3 +127,94 @@ export function enemyChargeSeconds(skillId: string, level: number, boss = false)
 export const ENEMY_HP = 15;
 export const BOSS_HP = 22;
 export const HEARTS = 3;
+
+// ---------- Battle 2.0: bumpers, weak spot, bubbles, super moves, monster stats ----------
+
+export const BUMPER_R = 34;
+/** A bumper kicks the monster back a little faster than it came. */
+export const BUMPER_BOOST = 1.15;
+
+/**
+ * A body hitting a fixed round bumper: it is pushed out and its velocity is mirrored
+ * along the line between them, sped up by `boost` (but never past MAX_SPEED). Null if they don't touch.
+ */
+export function bumperCollide(a: Body, k: Body, boost = BUMPER_BOOST): Body | null {
+  const dx = a.x - k.x, dy = a.y - k.y;
+  const d = len(dx, dy);
+  if (d >= a.r + k.r || d === 0) return null;
+  const nx = dx / d, ny = dy / d;
+  const rel = a.vx * nx + a.vy * ny;
+  let vx = a.vx, vy = a.vy;
+  if (rel < 0) {
+    vx = (a.vx - 2 * rel * nx) * boost;
+    vy = (a.vy - 2 * rel * ny) * boost;
+    const sp = len(vx, vy);
+    if (sp > MAX_SPEED) { vx *= MAX_SPEED / sp; vy *= MAX_SPEED / sp; }
+  }
+  return { ...a, x: k.x + nx * (a.r + k.r), y: k.y + ny * (a.r + k.r), vx, vy };
+}
+
+/** Do two circles touch? (Used for the answer bubbles.) */
+export const touching = (a: Body, b: Body) => len(a.x - b.x, a.y - b.y) < a.r + b.r;
+
+/**
+ * Bumper layout for one battle: `n` bumpers in the middle of the arena, away from his
+ * monster's home, from the walls and from each other. `rand` returns 0..1.
+ */
+export function layoutBumpers(n: number, rand: () => number): Body[] {
+  const out: Body[] = [];
+  for (let tries = 0; out.length < n && tries < 400; tries++) {
+    const b: Body = { x: 380 + rand() * 330, y: 80 + rand() * 280, vx: 0, vy: 0, r: BUMPER_R };
+    if (len(b.x - PLAYER_HOME.x, b.y - PLAYER_HOME.y) < 200) continue;
+    if (out.some((o) => len(o.x - b.x, o.y - b.y) < BUMPER_R * 4)) continue;
+    out.push(b);
+  }
+  return out;
+}
+
+/**
+ * The weak spot: is the hit point (where his monster touched the enemy) within 45° of the
+ * spot's angle around the enemy? Angles in radians, 0 = pointing right.
+ */
+export function isCritical(enemy: Vec, hit: Vec, weakAngle: number): boolean {
+  const a = Math.atan2(hit.y - enemy.y, hit.x - enemy.x);
+  let d = Math.abs(a - weakAngle) % (2 * Math.PI);
+  if (d > Math.PI) d = 2 * Math.PI - d;
+  return d <= Math.PI / 4;
+}
+export const CRIT_MULT = 1.5;
+
+/** A new weak-spot angle, mostly on the side facing his monster (right), sometimes reachable only by a bank shot. */
+export const randomWeakAngle = (rand: () => number) => (rand() * 2 - 1) * (Math.PI * 0.75);
+
+export type SuperKind = 'split' | 'fire' | 'freeze' | 'lightning';
+/** Each body shape has its own super move, so every species has one. */
+export function superForShape(shape: string): SuperKind {
+  switch (shape) {
+    case 'round': case 'ghost': return 'split';
+    case 'spiky': case 'drop': return 'fire';
+    case 'square': return 'freeze';
+    default: return 'lightning';
+  }
+}
+export const SUPER_ICON: Record<SuperKind, string> = { split: '👥', fire: '🔥', freeze: '❄️', lightning: '⚡' };
+
+/** Super bar points: per right answer and per hit (before the level bonus). Full = 100. */
+export const SUPER_PER_ANSWER = 25;
+export const SUPER_PER_HIT = 10;
+
+/** What his monster's level is worth in battle. Hearts go up at the evolution levels (4 and 8). */
+export function monsterStats(level: number): { dmgMult: number; hearts: number; superMult: number; enemyHpMult: number } {
+  const l = Math.max(1, Math.min(10, level));
+  return {
+    dmgMult: 1 + 0.08 * (l - 1),
+    hearts: l >= 8 ? 5 : l >= 4 ? 4 : 3,
+    superMult: 1 + 0.05 * l,
+    enemyHpMult: 1 + 0.05 * (l - 1),
+  };
+}
+
+/** Power of a shot before he has popped the right answer bubble. */
+export const BUBBLE_POWER = 0.7;
+/** Aiming at a bubble takes longer than typing, so "fast" gets more time. */
+export const BUBBLE_TIME_FACTOR = 1.6;

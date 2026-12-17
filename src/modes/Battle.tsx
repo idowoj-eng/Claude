@@ -12,10 +12,19 @@ import { SpeakButton } from '../ui/SpeakButton';
 import { useQuestion } from '../ui/useQuestion';
 import { TopBar } from '../ui/TopBar';
 import { Lesson } from '../lessons/Lesson';
-import { Arena } from '../battle/Arena';
-import { BOSS_HP, ENEMY_HP, HEARTS, answerPower, enemyChargeSeconds } from '../battle/physics';
+import { Arena, type BubbleState, type Bubbles } from '../battle/Arena';
+import {
+  BOSS_HP, BUBBLE_POWER, BUBBLE_TIME_FACTOR, ENEMY_HP, SUPER_PER_ANSWER, SUPER_PER_HIT,
+  answerPower, enemyChargeSeconds, monsterStats, superForShape,
+} from '../battle/physics';
+import { bubbleChoices } from '../curriculum/answer';
+import type { Problem } from '../curriculum/types';
 
 const AIM_SAY = 'מושכים את המפלצת אחורה, ומשחררים!';
+const BUBBLE_SAY = 'קלעו בתשובה הנכונה!';
+const SUPER_SAY = 'הקישו על המפלצת!';
+/** Share of eligible problems answered by shooting a bubble. */
+const BUBBLE_SHARE = 0.5;
 
 function pickEnemy(p: Profile) {
   const mine = p.monsters[p.active]?.species;
@@ -42,11 +51,18 @@ export function Battle({ onExit, onReplay }: { onExit: () => void; onReplay: () 
     return !profile.bossPending && id && !profile.lessonsSeen.includes(id) ? id : null;
   });
   const [enemy] = useState(() => pickEnemy(profile));
-  const maxHp = boss ? BOSS_HP : ENEMY_HP;
+  const mine = profile.monsters[profile.active] ?? profile.monsters[0];
+  const [stats] = useState(() => monsterStats(mine.level));
+  const superKind = superForShape(SPECIES_BY_ID[mine.species]?.shape ?? 'round');
+  const maxHp = Math.round((boss ? BOSS_HP : ENEMY_HP) * stats.enemyHpMult);
   const [hp, setHp] = useState(maxHp);
   const hpRef = useRef(maxHp);
-  const [hearts, setHearts] = useState(HEARTS);
-  const heartsRef = useRef(HEARTS);
+  const [hearts, setHearts] = useState(stats.hearts);
+  const heartsRef = useRef(stats.hearts);
+  const [superBar, setSuperBar] = useState(0);
+  const [superTutorial, setSuperTutorial] = useState(!profile.superTutorialSeen);
+  const [bubbles, setBubbles] = useState<Bubbles | null>(null);
+  const bubbleKey = useRef(0);
   const [power, setPower] = useState(0);
   const [streak, setStreak] = useState(0);
   const [earned, setEarned] = useState(0);
@@ -64,9 +80,29 @@ export function Battle({ onExit, onReplay }: { onExit: () => void; onReplay: () 
   const q = useQuestion(pick);
   const [showHint, setShowHint] = useState(false);
 
-  const mine = profile.monsters[profile.active] ?? profile.monsters[0];
   const grade = SKILLS[Math.min(frontierIndex(profile.progress), SKILLS.length - 1)].grade;
   const enemyStage = (boss ? 3 : grade >= 5 ? 3 : grade >= 3 ? 2 : 1) as 1 | 2 | 3;
+
+  /** Show a problem: about half of those that can be bubbles are answered by shooting the right bubble. */
+  const present = (p: Problem, first = false) => {
+    if (!first) q.load(p);
+    const choices = tutorial ? null : bubbleChoices(p);
+    if (choices && Math.random() < BUBBLE_SHARE) {
+      bubbleKey.current += 1;
+      setBubbles({ key: bubbleKey.current, items: choices.map((value) => ({ value, state: 'live' as BubbleState })) });
+      setPower(BUBBLE_POWER);
+    } else {
+      setBubbles(null);
+      setPower(0);
+    }
+  };
+  const presented = useRef(false);
+  useEffect(() => {
+    if (!presented.current && !lessonFor) { presented.current = true; present(q.problem, true); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lessonFor]);
+
+  const addSuper = (pts: number) => setSuperBar((b) => Math.min(100, b + pts * stats.superMult));
 
   const arm = (p: number) => {
     setPower(p);
@@ -104,6 +140,7 @@ export function Battle({ onExit, onReplay }: { onExit: () => void; onReplay: () 
       setEarned((e) => e + coins);
       q.setFeedback('right');
       play('correct');
+      addSuper(SUPER_PER_ANSWER);
       const fast = tryNo === 0 && seconds <= fastLimit(q.problem.skillId, q.problem.level);
       later(() => arm(answerPower(true, fast, tryNo === 0 ? s : 1)), 250);
     } else {
@@ -121,17 +158,81 @@ export function Battle({ onExit, onReplay }: { onExit: () => void; onReplay: () 
     }
   };
 
+  /** His monster touched answer bubble i during a shot. Returns the shot's new power if it was right. */
+  const onBubble = (i: number): number | null => {
+    if (!bubbles || result !== 'fight') return null;
+    const item = bubbles.items[i];
+    if (!item || (item.state !== 'live' && item.state !== 'glow') || q.feedback === 'right') return null;
+    const { ok, tryNo, seconds } = q.check(item.value);
+    const revealed = q.feedback === 'reveal';
+    if (tryNo === 0) {
+      const finished = answer(q.problem, ok, seconds);
+      if (finished) {
+        const idx = frontierIndex(progress());
+        setNewTopic(SKILLS[Math.min(idx, SKILLS.length - 1)].icon);
+        later(() => setNewTopic(null), 2500);
+      }
+    }
+    const mark = (state: BubbleState, also?: (j: number) => BubbleState | null) =>
+      setBubbles((b) => b && { ...b, items: b.items.map((x, j) => (j === i ? { ...x, state } : { ...x, state: also?.(j) ?? x.state })) });
+    if (ok) {
+      mark('popped', () => 'wrong'); // the others fade out
+      q.setInput(item.value);
+      q.setFeedback('right');
+      setShowHint(false);
+      const key = bubbles.key;
+      later(() => { setBubbles((b) => (b && b.key === key ? null : b)); present(pick()); }, 700);
+      if (revealed) return answerPower(false, false, 0);
+      const s = streak + 1;
+      setStreak(s);
+      const coins = tryNo === 0 ? (s >= 3 ? 2 : 1) : 1;
+      addCoins(coins);
+      setEarned((e) => e + coins);
+      play('correct');
+      addSuper(SUPER_PER_ANSWER);
+      const fast = tryNo === 0 && seconds <= fastLimit(q.problem.skillId, q.problem.level) * BUBBLE_TIME_FACTOR;
+      return answerPower(true, fast, tryNo === 0 ? s : 1);
+    }
+    setStreak(0);
+    q.setTries(tryNo + 1);
+    setShowHint(true);
+    if (tryNo + 1 >= 2) {
+      // Second miss: the right bubble glows, so he's never stuck.
+      mark('wrong', (j) => (bubbles.items[j].value === q.problem.answer || Number(bubbles.items[j].value) === Number(q.problem.answer) ? 'glow' : null));
+      q.setFeedback('reveal');
+    } else {
+      mark('wrong');
+      q.setFeedback('wrong');
+      later(() => q.setFeedback((f) => (f === 'wrong' ? 'none' : f)), 700);
+    }
+    return null;
+  };
+
+  const onSuperArmed = () => {
+    setSuperBar(0);
+    if (superTutorial) {
+      setSuperTutorial(false);
+      updateProfile(profile.id, (p) => ({ ...p, superTutorialSeen: true }));
+    }
+  };
+
+  // The first time the super bar fills, the voice says to tap the monster.
+  const superFull = superBar >= 100;
+  useEffect(() => { if (superFull && superTutorial) speak(SUPER_SAY); }, [superFull, superTutorial]);
+
   const onLaunch = () => {
-    setPower(0);
-    setShowHint(false);
-    q.load(pick());
     if (tutorial) {
       setTutorial(false);
       updateProfile(profile.id, (p) => ({ ...p, battleTutorialSeen: true }));
     }
+    if (bubbles) return; // the bubbles stay until the right one is popped
+    setPower(0);
+    setShowHint(false);
+    present(pick());
   };
 
   const onHit = (dmg: number) => {
+    addSuper(SUPER_PER_HIT);
     hpRef.current = Math.max(0, hpRef.current - dmg);
     setHp(hpRef.current);
     if (hpRef.current <= 0) later(win, 500);
@@ -141,6 +242,7 @@ export function Battle({ onExit, onReplay }: { onExit: () => void; onReplay: () 
     heartsRef.current = Math.max(0, heartsRef.current - 1);
     setHearts(heartsRef.current);
     setStreak(0);
+    setSuperBar(0);
     if (heartsRef.current <= 0) {
       setResult('lost');
       speak('כמעט! בואו ננסה שוב');
@@ -150,7 +252,7 @@ export function Battle({ onExit, onReplay }: { onExit: () => void; onReplay: () 
   if (lessonFor) {
     return (
       <Lesson skillId={lessonFor} onExit={onExit}
-        onDone={() => { markLessonSeen(lessonFor); setLessonFor(null); q.load(nextProblem(progress(), undefined, { lessonsSeen: [...latest().lessonsSeen, lessonFor] })); }} />
+        onDone={() => { markLessonSeen(lessonFor); setLessonFor(null); presented.current = true; present(nextProblem(progress(), undefined, { lessonsSeen: [...latest().lessonsSeen, lessonFor] })); }} />
     );
   }
 
@@ -198,7 +300,7 @@ export function Battle({ onExit, onReplay }: { onExit: () => void; onReplay: () 
     );
   }
 
-  const armed = power > 0;
+  const armed = power > 0 && !bubbles;
   return (
     <div className="screen battle battle2">
       <TopBar onBack={onExit}>
@@ -212,14 +314,17 @@ export function Battle({ onExit, onReplay }: { onExit: () => void; onReplay: () 
           enemyAttacks
           chargeSeconds={enemyChargeSeconds(q.problem.skillId, q.problem.level, boss)}
           tutorial={tutorial}
-          hp={hp} maxHp={maxHp} hearts={hearts} maxHearts={HEARTS}
+          hp={hp} maxHp={maxHp} hearts={hearts} maxHearts={stats.hearts}
           onLaunch={onLaunch} onHit={onHit} onPlayerHit={onPlayerHit}
+          extras bubbles={bubbles} onBubble={onBubble} dmgMult={stats.dmgMult}
+          superKind={superKind} superFill={superBar / 100} onSuperArmed={onSuperArmed} superTutorial={superTutorial}
         />
         {newTopic && <div className="banner">🎉 {newTopic} 🎉</div>}
       </div>
       <div className={`problem-area ${armed ? 'dim' : ''}`}>
         {armed && <div className="aim-prompt"><SpeakButton text={AIM_SAY} /><span>🎯 משכו ושחררו!</span></div>}
-        <ProblemView problem={q.problem} input={q.input} setInput={q.setInput} onSubmit={submit} feedback={q.feedback} showHint={showHint} />
+        {bubbles && <div className="aim-prompt bubble-prompt"><SpeakButton text={BUBBLE_SAY} /><span>🎯 קלעו בתשובה!</span></div>}
+        <ProblemView problem={q.problem} input={q.input} setInput={q.setInput} onSubmit={submit} feedback={q.feedback} showHint={showHint} noInput={!!bubbles} />
       </div>
     </div>
   );

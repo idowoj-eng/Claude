@@ -12,10 +12,12 @@ interface Props {
   onSubmit: (value?: string) => void;
   feedback: 'none' | 'right' | 'wrong' | 'reveal';
   showHint: boolean;
+  /** Answered some other way (the battle's answer bubbles): hide the keypad and choice buttons. */
+  noInput?: boolean;
 }
 
 /** Shows the expression with the "?" box, the picture, and the keypad or answer buttons. */
-export function ProblemView({ problem, input, setInput, onSubmit, feedback, showHint }: Props) {
+export function ProblemView({ problem, input, setInput, onSubmit, feedback, showHint, noInput }: Props) {
   const parts = problem.text.split('?');
   const slotText = feedback === 'reveal' ? problem.answer : input || '\u00a0';
   const slot = (
@@ -37,7 +39,7 @@ export function ProblemView({ problem, input, setInput, onSubmit, feedback, show
           <span key={i}>{t}{i < parts.length - 1 && slot}</span>
         ))}
       </div>
-      {problem.kind === 'choice' ? (
+      {noInput ? null : problem.kind === 'choice' ? (
         <div className="choices" dir="ltr">
           {problem.choices!.map((c) => (
             <button key={c} className="choice" disabled={busy} onClick={() => { setInput(c); onSubmit(c); }}>{c}</button>

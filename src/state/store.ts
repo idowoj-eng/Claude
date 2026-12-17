@@ -25,6 +25,7 @@ export interface Profile {
   lessonsSeen: string[];
   /** Has seen the "pull back and let go" hand in a battle. */
   battleTutorialSeen?: boolean;
+  superTutorialSeen?: boolean;
 }
 
 export interface Settings {

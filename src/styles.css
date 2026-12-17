@@ -345,3 +345,41 @@ svg.visual { direction: ltr; unicode-bidi: isolate; }
   .battle2 .choices { gap: 10px; }
   .battle2 .choice { min-width: 90px; min-height: 72px; font-size: 2.1rem; }
 }
+
+/* Battle 2.0: answer bubbles, super move, bumpers, weak spot */
+.answer-bubble {
+  position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; will-change: transform;
+  display: flex; align-items: center; justify-content: center; border-radius: 50%;
+  font-weight: 900; color: var(--ink);
+  background: radial-gradient(circle at 32% 28%, #fff 0 18%, #e6f7ff 30%, #9fdcff 100%);
+  border: 4px solid #fff; box-shadow: 0 4px 0 rgba(0,0,0,0.18), 0 0 14px rgba(159,220,255,0.8);
+  transition: opacity 0.3s, filter 0.3s;
+}
+.answer-bubble.wrong { opacity: 0.25; filter: grayscale(1); }
+.answer-bubble.popped { opacity: 0; filter: brightness(2); transition: opacity 0.25s; }
+.answer-bubble.glow { background: radial-gradient(circle at 32% 28%, #fff 0 18%, #fff6c8 30%, #ffd23f 100%); box-shadow: 0 0 0 6px rgba(255,210,63,0.6), 0 0 24px #ffd23f; animation: glow 0.8s infinite; }
+.bubble-prompt { background: #9fdcff; }
+.super-bar { display: flex; align-items: center; gap: 6px; flex: 0 1 26%; }
+.super-bar span { font-size: 1.5rem; }
+.super-bar > div { flex: 1; height: 14px; border-radius: 999px; background: rgba(0,0,0,0.3); overflow: hidden; border: 2px solid rgba(255,255,255,0.6); }
+.super-bar > div > div { height: 100%; background: linear-gradient(90deg, #a77bff, #5cc8ff); transition: width 0.3s; }
+.super-bar.full > div > div { background: linear-gradient(90deg, #ffd23f, #ff8fc7, #5cc8ff); }
+.super-bar.full span { animation: pulse 0.5s infinite; }
+.player-body.super-ready svg { animation: glow 0.6s infinite; filter: drop-shadow(0 0 14px #ff8fc7) drop-shadow(0 0 6px #fff); }
+.player-body.super-armed svg { filter: drop-shadow(0 0 18px #5cc8ff) drop-shadow(0 0 8px #fff) brightness(1.2); }
+.player-body.super-fire svg { filter: drop-shadow(0 0 14px #ff6b2b) saturate(1.5); }
+.player-body.super-lightning svg { filter: drop-shadow(0 0 14px #f9e04b) brightness(1.3); }
+.player-body.super-freeze svg { filter: drop-shadow(0 0 14px #9be7f0); }
+.clone-body svg { filter: drop-shadow(0 0 10px #ff8fc7); opacity: 0.8; }
+.enemy-body.frozen svg { filter: hue-rotate(170deg) saturate(0.5) brightness(1.3) drop-shadow(0 0 12px #9be7f0); }
+.weak-spot { position: absolute; left: 0; top: 0; z-index: 2; pointer-events: none; will-change: transform; animation: weakpulse 0.9s infinite; filter: drop-shadow(0 0 8px #fff); }
+@keyframes weakpulse { 0%,100% { opacity: 1; } 50% { opacity: 0.55; } }
+.effect.crit { font-size: 2.4rem; color: #ff4d6d; text-shadow: 0 2px 0 #fff, 0 0 10px #fff; animation: pop 0.4s, fadeup 0.9s forwards; }
+.effect.spark { font-size: 1.8rem; animation: fadeup 0.6s forwards; }
+.arena2.shake-hard { animation: shake 0.35s; }
+.tutorial-hand.tap { animation: tap 1s ease-in-out infinite; }
+@keyframes tap { 0%,100% { transform: translate(-30%, 10%) scale(1); } 50% { transform: translate(-30%, -10%) scale(0.85); } }
+.mstats { display: flex; flex-direction: column; gap: 4px; font-weight: 900; font-size: 1.15rem; color: #fff; }
+.mstat { display: flex; align-items: center; gap: 8px; justify-content: center; white-space: nowrap; }
+.mstat span { font-size: 1.3rem; }
+.mstat b { color: #7be0a4; font-weight: 900; }
