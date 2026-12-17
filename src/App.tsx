@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { allowedSeconds, useCurrent, useStore } from './state/store';
 import { setSoundEnabled } from './lib/sound';
+import { setMusicEnabled } from './lib/music';
 import { today } from './lib/date';
 import { ProfilePicker } from './screens/ProfilePicker';
 import { Home, type Screen } from './screens/Home';
@@ -29,6 +30,7 @@ export default function App() {
   const sinceBreak = useRef(0);
 
   useEffect(() => setSoundEnabled(settings.sound), [settings.sound]);
+  useEffect(() => setMusicEnabled(settings.music !== false && settings.sound), [settings.music, settings.sound]);
   useEffect(() => { setScreen('home'); sinceBreak.current = 0; }, [profile?.id]);
 
   // Count play time while a child is playing and the app is on screen.

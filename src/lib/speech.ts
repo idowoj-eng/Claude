@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { duckMusic } from './music';
 
 // Reads Hebrew text aloud with the tablet's own voice (Web Speech API), when it has a Hebrew voice.
 function hebrewVoice(): SpeechSynthesisVoice | undefined {
@@ -42,5 +43,8 @@ export function speak(text: string) {
   u.voice = voice;
   u.lang = voice.lang;
   u.rate = 0.9;
+  u.onstart = () => duckMusic(true);
+  u.onend = () => duckMusic(false);
+  u.onerror = () => duckMusic(false);
   speechSynthesis.speak(u);
 }

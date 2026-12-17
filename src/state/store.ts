@@ -35,6 +35,8 @@ export interface Settings {
   /** Suggest a break after this many minutes of play; 0 means never. */
   breakEveryMin: number;
   sound: boolean;
+  /** Background music in battles (missing in older saves = on). */
+  music?: boolean;
 }
 
 interface State {
@@ -82,7 +84,7 @@ export const useStore = create<State>()(
       };
       return {
         profiles: [],
-        settings: { dailyLimitMin: 0, breakEveryMin: 20, sound: true },
+        settings: { dailyLimitMin: 0, breakEveryMin: 20, sound: true, music: true },
         extraTime: {},
 
         addProfile: (name, avatar) => {

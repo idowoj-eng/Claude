@@ -78,6 +78,7 @@ export function Settings() {
       <section>
         <h3>🔊 צלילים</h3>
         <label><input type="checkbox" checked={s.settings.sound} onChange={(e) => s.setSettings({ sound: e.target.checked })} /> צלילים פעילים</label>
+        <label><input type="checkbox" checked={s.settings.music !== false} onChange={(e) => s.setSettings({ music: e.target.checked })} /> מוזיקת רקע בקרבות</label>
       </section>
 
       <section>

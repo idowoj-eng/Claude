@@ -12,12 +12,12 @@ interface Props {
   onSubmit: (value?: string) => void;
   feedback: 'none' | 'right' | 'wrong' | 'reveal';
   showHint: boolean;
-  /** Answered some other way (the battle's answer bubbles): hide the keypad and choice buttons. */
-  noInput?: boolean;
+  /** Big answer buttons (battles): shown instead of the keypad. A wrong one greys out; 'glow' marks the revealed answer. */
+  choices?: { value: string; state: 'live' | 'wrong' | 'glow' }[];
 }
 
 /** Shows the expression with the "?" box, the picture, and the keypad or answer buttons. */
-export function ProblemView({ problem, input, setInput, onSubmit, feedback, showHint, noInput }: Props) {
+export function ProblemView({ problem, input, setInput, onSubmit, feedback, showHint, choices }: Props) {
   const parts = problem.text.split('?');
   const slotText = feedback === 'reveal' ? problem.answer : input || '\u00a0';
   const slot = (
@@ -28,7 +28,7 @@ export function ProblemView({ problem, input, setInput, onSubmit, feedback, show
   const busy = feedback === 'right' || feedback === 'reveal';
 
   return (
-    <div className={`problem ${problem.kind === 'choice' ? 'chosen' : 'typed'}`} data-answer={import.meta.env.DEV ? problem.answer : undefined} data-kind={import.meta.env.DEV ? problem.kind : undefined}>
+    <div className={`problem ${problem.kind === 'choice' || choices ? 'chosen' : 'typed'}`} data-answer={import.meta.env.DEV ? problem.answer : undefined} data-kind={import.meta.env.DEV ? problem.kind : undefined}>
       <div className="instruction">
         <SpeakButton text={`${problem.say} ${mathToHebrew(problem.text)}`} />
         <span>{problem.say}</span>
@@ -39,7 +39,16 @@ export function ProblemView({ problem, input, setInput, onSubmit, feedback, show
           <span key={i}>{t}{i < parts.length - 1 && slot}</span>
         ))}
       </div>
-      {noInput ? null : problem.kind === 'choice' ? (
+      {choices ? (
+        <div className="big-choices" dir="ltr">
+          {choices.map((c) => (
+            <button key={c.value} className={`big-choice ${c.state}`} disabled={c.state === 'wrong' || feedback === 'right'}
+              data-value={c.value} onClick={() => { setInput(c.value); onSubmit(c.value); }}>
+              {c.value.replace(/-/g, '−')}
+            </button>
+          ))}
+        </div>
+      ) : problem.kind === 'choice' ? (
         <div className="choices" dir="ltr">
           {problem.choices!.map((c) => (
             <button key={c} className="choice" disabled={busy} onClick={() => { setInput(c); onSubmit(c); }}>{c}</button>

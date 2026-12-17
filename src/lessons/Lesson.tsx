@@ -11,8 +11,10 @@ import { SpeakButton } from '../ui/SpeakButton';
 import { TopBar } from '../ui/TopBar';
 import { Visual } from '../ui/Visual';
 import { useQuestion } from '../ui/useQuestion';
-import { Arena } from '../battle/Arena';
+import { SpinArena, type SpinArenaHandle } from '../battle/SpinArena';
 import { answerPower } from '../battle/physics';
+import { bubbleChoices } from '../curriculum/answer';
+import { worldForSkill } from '../worlds/worlds';
 
 /** Practice problems after the explanation: the first ones with help, the last one alone. */
 const PRACTICE = 3;
@@ -41,6 +43,16 @@ export function Lesson({ skillId, onDone, onExit, replay }: { skillId: string; o
   const [bubble, setBubble] = useState<string | null>(null);
   const q = useQuestion(() => makeProblem(skillId, 1));
   const [showHint, setShowHint] = useState(true);
+  const [choices, setChoices] = useState<{ value: string; state: 'live' | 'wrong' | 'glow' }[] | null>(null);
+  const arena = useRef<SpinArenaHandle>(null);
+  const [world] = useState(() => worldForSkill(skillId));
+  /** Load a practice problem; its answers are big buttons when they can be. */
+  const loadPractice = () => {
+    const p = makeProblem(skillId, 1);
+    q.load(p);
+    const c = bubbleChoices(p);
+    setChoices(c ? c.map((value) => ({ value, state: 'live' as const })) : null);
+  };
   const timers = useRef<number[]>([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   const later = (fn: () => void, ms: number) => { timers.current.push(window.setTimeout(fn, ms)); };
@@ -65,20 +77,20 @@ export function Lesson({ skillId, onDone, onExit, replay }: { skillId: string; o
 
   const startPractice = () => {
     play('tap');
-    q.load(makeProblem(skillId, 1));
+    loadPractice();
     setPhase('practice');
   };
 
   const arm = (p: number) => {
     setPower(p);
     play('charge');
-    if (tutorial) speak('מושכים את המפלצת אחורה, ומשחררים!');
+    if (tutorial) speak('הקישו על המסך!');
   };
 
-  const onLaunch = () => {
+  const onDash = () => {
     setPower(0);
     setSolved((n) => n + 1);
-    q.load(makeProblem(skillId, 1));
+    window.setTimeout(loadPractice, 350);
     if (tutorial) {
       setTutorial(false);
       updateProfile(profile.id, (p) => ({ ...p, battleTutorialSeen: true }));
@@ -95,7 +107,11 @@ export function Lesson({ skillId, onDone, onExit, replay }: { skillId: string; o
   };
 
   const submit = (value = q.input) => {
-    if (q.feedback === 'right' || q.feedback === 'reveal' || power > 0) return;
+    if (q.feedback === 'right' || power > 0) return;
+    if (q.feedback === 'reveal') {
+      if (choices && (value === q.problem.answer || Number(value) === Number(q.problem.answer))) { q.setFeedback('right'); arm(answerPower(false, false, 0)); }
+      return;
+    }
     const { ok, tryNo, seconds } = q.check(value);
     if (tryNo === 0 && !replay) answer(q.problem, ok, seconds);
     if (ok) {
@@ -109,13 +125,15 @@ export function Lesson({ skillId, onDone, onExit, replay }: { skillId: string; o
       setShowHint(true);
       setBubble(lesson.tip);
       speak(lesson.tip);
+      if (choices) setChoices((cs) => cs && cs.map((x) => (x.value === value ? { ...x, state: 'wrong' } : x)));
       if (tryNo + 1 >= 2) {
         q.setFeedback('reveal');
-        // Show the answer, then a weak launch so he's never stuck.
-        later(() => arm(answerPower(false, false, 0)), 1600);
+        // Show the answer (the right button glows), or with the keypad a weak crash, so he's never stuck.
+        if (choices) setChoices((cs) => cs && cs.map((x) => (x.value === q.problem.answer || Number(x.value) === Number(q.problem.answer) ? { ...x, state: 'glow' } : x)));
+        else later(() => { q.setFeedback('right'); arm(answerPower(false, false, 0)); }, 1600);
       } else {
         q.setFeedback('wrong');
-        later(() => { q.setInput(''); q.setFeedback('none'); }, 700);
+        later(() => { if (!choices) q.setInput(''); q.setFeedback('none'); }, 700);
       }
     }
   };
@@ -186,24 +204,25 @@ export function Lesson({ skillId, onDone, onExit, replay }: { skillId: string; o
     );
   }
 
-  // practice: a training battle with the slingshot (the training monster never attacks)
+  // practice: a training battle in the spin arena (the training monster never attacks)
   return (
-    <div className="screen lesson battle battle2">
+    <div className="screen lesson battle battle3" onPointerDown={(e) => { if (!(e.target as HTMLElement).closest('button')) arena.current?.tap(); }}>
       <TopBar onBack={onExit}>
         <div className="lesson-topic small"><span className="topic-icon">{skill.icon}</span> {guided ? '🤝' : '💪'}</div>
       </TopBar>
       <div className="arena-wrap">
-        <Arena
+        <SpinArena
+          ref={arena}
           player={{ species: mine.species, stage: stageFor(mine.level) as 1 | 2 | 3 }}
           enemy={{ species: 'rocky', stage: 1, sleepy: true }}
-          power={power} enemyAttacks={false} chargeSeconds={30} tutorial={tutorial}
-          hp={hp} maxHp={PRACTICE} onLaunch={onLaunch} onHit={onHit}
+          world={world}
+          armed={power} onDash={onDash} enemyAttacks={false} chargeSeconds={30} tutorial={tutorial}
+          hp={hp} maxHp={PRACTICE} onHit={onHit}
         />
         {bubble && <div className="speech tip floating"><SpeakButton text={bubble} /><span>{bubble}</span></div>}
       </div>
       <div className={`problem-area ${power > 0 ? 'dim' : ''}`}>
-        {power > 0 && <div className="aim-prompt"><SpeakButton text="מושכים את המפלצת אחורה, ומשחררים!" /><span>🎯 משכו ושחררו!</span></div>}
-        <ProblemView problem={q.problem} input={q.input} setInput={q.setInput} onSubmit={submit} feedback={q.feedback} showHint={showHint} />
+        <ProblemView problem={q.problem} input={q.input} setInput={q.setInput} onSubmit={submit} feedback={q.feedback} showHint={showHint} choices={choices ?? undefined} />
       </div>
     </div>
   );
