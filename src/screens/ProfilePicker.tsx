@@ -4,6 +4,7 @@ import { Monster } from '../monsters/Monster';
 import { STARTERS } from '../monsters/species';
 import { play } from '../lib/sound';
 import { SpeakButton } from '../ui/SpeakButton';
+import { InAppBanner } from '../ui/SaveNotices';
 
 /** Who is playing? Big monster avatars; "+" to add a child. */
 export function ProfilePicker({ onParent }: { onParent: () => void }) {
@@ -17,6 +18,7 @@ export function ProfilePicker({ onParent }: { onParent: () => void }) {
   if (creating) {
     return (
       <div className="screen picker">
+        <InAppBanner />
         <h1 className="title">מפלצות החשבון</h1>
         <div className="instruction"><SpeakButton text="בחרו מפלצת וכתבו שם" /><span>בחרו מפלצת וכתבו שם</span></div>
         <div className="starters">
@@ -37,6 +39,7 @@ export function ProfilePicker({ onParent }: { onParent: () => void }) {
 
   return (
     <div className="screen picker">
+      <InAppBanner />
       <h1 className="title">מפלצות החשבון</h1>
       <div className="profiles">
         {profiles.map((p) => (

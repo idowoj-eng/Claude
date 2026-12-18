@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { exportData, useStore } from '../state/store';
 import { today } from '../lib/date';
 import { hashPin } from '../lib/hash';
 import { speak, useHebrewVoice } from '../lib/speech';
+import { canInstall, install, isInstalled, isPersisted, listSnapshots, type Snapshot } from '../lib/backup';
 
 /** Time limits, sound, children, backup and PIN. */
 export function Settings() {
@@ -11,6 +12,20 @@ export function Settings() {
   const [msg, setMsg] = useState('');
   const [newPin, setNewPin] = useState('');
   const hasVoice = useHebrewVoice();
+  const [snaps, setSnaps] = useState<Snapshot[]>([]);
+  const [installable, setInstallable] = useState(canInstall());
+  useEffect(() => { void listSnapshots().then(setSnaps); }, []);
+
+  const restoreSnap = (sn: Snapshot) => {
+    if (!confirm(`לשחזר את המצב מתאריך ${sn.date}? המצב הנוכחי יוחלף.`)) return;
+    try {
+      const d = JSON.parse(sn.json) as { state?: unknown };
+      const ok = s.importData({ app: 'math-monsters', state: d.state });
+      setMsg(ok ? 'ההתקדמות שוחזרה.' : 'לא ניתן לשחזר את העותק הזה.');
+    } catch {
+      setMsg('לא ניתן לשחזר את העותק הזה.');
+    }
+  };
 
   const download = () => {
     const blob = new Blob([exportData()], { type: 'application/json' });
@@ -93,8 +108,35 @@ export function Settings() {
       </section>
 
       <section>
-        <h3>💾 גיבוי</h3>
-        <p className="note">ההתקדמות נשמרת רק בטאבלט הזה. אם מנקים את נתוני הדפדפן או מחליפים טאבלט, היא תימחק. מומלץ לשמור גיבוי פעם בחודש (הקובץ יורד לתיקיית ההורדות) ולשמור אותו גם במקום נוסף.</p>
+        <h3>💾 שמירת ההתקדמות</h3>
+        <p className="note">
+          {isPersisted() ? '✅ שמירה קבועה פעילה: הדפדפן לא ימחק את הנתונים מעצמו.' : 'ℹ️ הדפדפן לא אישר שמירה קבועה. התקנה כאפליקציה (למטה) עוזרת.'}
+          <br />ההתקדמות נשמרת בטאבלט פעמיים (שמירה רגילה + עותק ביטחון), ועותק יומי נשמר לשבוע האחרון. אם השמירה הרגילה נמחקת, המשחק משחזר אותה לבד.
+          <br />⚠️ קישור שנפתח מתוך וואטסאפ, ג׳ימייל או פייסבוק נפתח בדפדפן נפרד עם שמירה נפרדת. תמיד פתחו את המשחק מאותו מקום: הכי טוב כאפליקציה מותקנת.
+        </p>
+        {isInstalled() ? (
+          <p className="note">✅ המשחק מותקן כאפליקציה.</p>
+        ) : installable ? (
+          <button className="btn go" onClick={async () => { const ok = await install(); setInstallable(canInstall()); if (ok) setMsg('המשחק הותקן. מעכשיו פתחו אותו מהאייקון.'); }}>📲 התקנה כאפליקציה</button>
+        ) : (
+          <p className="note">📲 התקנה כאפליקציה: בכרום לחצו על ⋮ (למעלה) ← <b>הוספה למסך הבית</b> או <b>התקנת אפליקציה</b>. מעכשיו פתחו את המשחק רק מהאייקון.</p>
+        )}
+        <h4>עותקים יומיים</h4>
+        {snaps.length === 0 ? <p className="note">עדיין אין עותקים (הראשון נשמר אחרי כמה שניות משחק).</p> : (
+          <div className="snapshots">
+            {snaps.map((sn) => (
+              <div key={sn.key} className="snap-row">
+                <span dir="ltr">{sn.date.split('-').reverse().join('.')}</span>
+                <span>{sn.names.join(', ')}</span>
+                <span>📚 {sn.topics} נושאים</span>
+                <span>🪙 {sn.coins}</span>
+                <button className="btn small" onClick={() => restoreSnap(sn)}>שחזור</button>
+              </div>
+            ))}
+          </div>
+        )}
+        <h4>גיבוי לקובץ</h4>
+        <p className="note">העותקים שלמעלה נשמרים בטאבלט הזה בלבד. כדי לשמור על ההתקדמות גם בהחלפת טאבלט או ניקוי מלא של הדפדפן, שמרו גיבוי לקובץ פעם בחודש (הקובץ יורד לתיקיית ההורדות) ושמרו אותו גם במקום נוסף.</p>
         <div className="row">
           <button className="btn" onClick={download}>שמירת גיבוי</button>
           <button className="btn" onClick={() => file.current?.click()}>שחזור מגיבוי</button>

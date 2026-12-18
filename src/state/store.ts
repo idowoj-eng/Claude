@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { safeStorage, saveCopyNow } from '../lib/backup';
 import { getState, recordAnswer, type Progress } from '../engine/adaptive';
 import { SKILLS, SKILL_BY_ID } from '../curriculum/skills';
 import { BOARD_SIZES, addTile, bestOnBoard, chestFor, emptyBoard, growBoard, merge, recordPrize, starterBoard, type ChestKind, type RecordPrize } from '../meta/board';
@@ -145,7 +146,10 @@ export const useStore = create<State>()(
           };
           set((s) => ({ profiles: [...s.profiles, p], currentId: p.id }));
         },
-        removeProfile: (id) => set((s) => ({ profiles: s.profiles.filter((p) => p.id !== id), currentId: s.currentId === id ? undefined : s.currentId })),
+        removeProfile: (id) => {
+          set((s) => ({ profiles: s.profiles.filter((p) => p.id !== id), currentId: s.currentId === id ? undefined : s.currentId }));
+          void saveCopyNow(); // a deliberate delete: the safety copy must not bring the child back
+        },
         renameProfile: (id, name) => get().updateProfile(id, (p) => ({ ...p, name })),
         selectProfile: (id) => set({ currentId: id }),
         updateProfile: (id, fn) => set((s) => ({ profiles: s.profiles.map((p) => (p.id === id ? fn(p) : p)) })),
@@ -246,6 +250,7 @@ export const useStore = create<State>()(
           const d = data as { app?: string; state?: Partial<State> };
           if (d?.app !== 'math-monsters' || !Array.isArray(d.state?.profiles)) return false;
           set({ profiles: (d.state!.profiles as Profile[]).map(withDefaults), settings: { ...get().settings, ...(d.state!.settings ?? {}) }, currentId: undefined });
+          void saveCopyNow(); // a deliberate restore: keep it even if it holds less progress
           return true;
         },
       };
@@ -253,6 +258,8 @@ export const useStore = create<State>()(
     {
       name: 'math-monsters',
       version: SAVE_VERSION,
+      // localStorage plus an automatic safety copy in IndexedDB (see lib/backup.ts).
+      storage: createJSONStorage(() => safeStorage),
       // Older saves: add fields that did not exist yet, keeping all progress.
       migrate: (persisted) => {
         const st = persisted as { profiles?: Profile[] };

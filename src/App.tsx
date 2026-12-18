@@ -16,6 +16,8 @@ import { Parent } from './parent/Parent';
 import { Library } from './lessons/Library';
 import { WorldMap, type MapTarget } from './meta/WorldMap';
 import { PowerBoard } from './meta/PowerBoard';
+import { RestoredToast } from './ui/SaveNotices';
+import { saveCopyNow } from './lib/backup';
 
 const TICK = 5; // seconds between play-time saves
 
@@ -49,8 +51,9 @@ export default function App() {
     return () => clearInterval(t);
   }, [profile?.id, parent, onBreak, addPlaySeconds]);
 
-  if (parent) return <Parent onExit={() => setParent(false)} />;
-  if (!profile) return <ProfilePicker onParent={() => setParent(true)} />;
+  // Parent changes (levels lowered, a child deleted) are deliberate: update the safety copy on leaving.
+  if (parent) return <Parent onExit={() => { void saveCopyNow(); setParent(false); }} />;
+  if (!profile) return <><ProfilePicker onParent={() => setParent(true)} /><RestoredToast /></>;
 
   void extraTime; // re-render when a parent grants extra time
   const usedToday = profile.playLog[today()] ?? 0;
@@ -76,6 +79,7 @@ export default function App() {
   return (
     <>
       {body}
+      <RestoredToast />
       {onBreak && <BreakOverlay avatar={profile.avatar} onDone={() => { sinceBreak.current = 0; setOnBreak(false); }} />}
     </>
   );
