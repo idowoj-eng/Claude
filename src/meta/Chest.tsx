@@ -27,6 +27,24 @@ export function Chest({ kind, onDone, onOpen, title }: { kind: ChestKind; onDone
   const fxHost = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLButtonElement>(null);
   const done = useRef(false);
+  const [shownCoins, setShownCoins] = useState(0);
+  const [eggOpen, setEggOpen] = useState(false);
+
+  // After opening: the coins count up, then the egg cracks.
+  useEffect(() => {
+    if (!loot) return;
+    const total = loot.coins + loot.extraCoins;
+    const steps = Math.min(total, 20);
+    let n = 0;
+    const t = window.setInterval(() => {
+      n++;
+      setShownCoins(Math.round((total * n) / steps));
+      if (n % 2 === 0) play('coin');
+      if (n >= steps) window.clearInterval(t);
+    }, 55);
+    const e = loot.hatched ? window.setTimeout(() => { setEggOpen(true); play('hatch'); }, 1400) : 0;
+    return () => { window.clearInterval(t); window.clearTimeout(e); };
+  }, [loot]);
 
   useEffect(() => { speak('הקישו על התיבה!'); }, []);
 
@@ -79,14 +97,18 @@ export function Chest({ kind, onDone, onOpen, title }: { kind: ChestKind; onDone
         </button>
       ) : (
         <div className="chest-loot">
-          <div dir="ltr" className="loot-item coins-loot" style={{ animationDelay: '0.1s' }}>+{loot.coins + loot.extraCoins} 🪙</div>
+          <div dir="ltr" className="loot-item coins-loot" data-coins={loot.coins + loot.extraCoins} style={{ animationDelay: '0.1s' }}>+{shownCoins} 🪙</div>
           {loot.tiles.map((t, i) => (
             <div key={i} className={`loot-item tile t${t}`} style={{ animationDelay: `${0.25 + i * 0.15}s` }}>{t}</div>
           ))}
           {loot.hatched && (
             <div className="loot-item egg-loot" style={{ animationDelay: '0.6s' }}>
-              <Monster species={loot.hatched.species} size={100} className="pop" />
-              <div className="reward-name">{SPECIES_BY_ID[loot.hatched.species].name} {loot.hatched.isNew ? 'הצטרף!' : 'עלה רמה!'}</div>
+              {!eggOpen ? <div className="loot-egg">🥚</div> : (
+                <>
+                  <Monster species={loot.hatched.species} size={110} className="pop" />
+                  <div className="reward-name">{SPECIES_BY_ID[loot.hatched.species].name} {loot.hatched.isNew ? 'הצטרף!' : 'עלה רמה!'}</div>
+                </>
+              )}
             </div>
           )}
           <button className="btn big go chest-done" onClick={() => { play('tap'); onDone(); }} aria-label="המשך">✔</button>

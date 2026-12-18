@@ -7,7 +7,9 @@ import { TopBar } from '../ui/TopBar';
 import { SpeakButton } from '../ui/SpeakButton';
 import { Monster } from '../monsters/Monster';
 import { stageFor } from '../monsters/species';
-import { boardMult, canMerge, emptyBoard, merge } from './board';
+import { boardCols, boardMult, canMerge, emptyBoard, type RecordPrize } from './board';
+import { Chest } from './Chest';
+import { STYLE_BY_ID } from './style';
 
 /**
  * The power board before a battle: 9 cells of numbers. Tap a number, then the same number
@@ -15,7 +17,7 @@ import { boardMult, canMerge, emptyBoard, merge } from './board';
  */
 export function PowerBoard({ onFight, onExit }: { onFight: () => void; onExit: () => void }) {
   const p = useCurrent()!;
-  const setBoard = useStore((s) => s.setBoard);
+  const mergeTiles = useStore((s) => s.mergeTiles);
   const updateProfile = useStore((s) => s.updateProfile);
   const board = p.board ?? emptyBoard();
   const [sel, setSel] = useState<number | null>(null);
@@ -27,6 +29,9 @@ export function PowerBoard({ onFight, onExit }: { onFight: () => void; onExit: (
   const cellEls = useRef<(HTMLButtonElement | null)[]>([]);
   const mine = p.monsters[p.active] ?? p.monsters[0];
   const mult = boardMult(board);
+  const cols = boardCols(board.length);
+  /** A new record: first the trophy screen, then its prize chest. */
+  const [record, setRecord] = useState<{ value: number; prize: RecordPrize | null; step: 'trophy' | 'chest' } | null>(null);
 
   useEffect(() => { if (demo) speak('הקישו על שני מספרים זהים כדי לחבר אותם!'); }, [demo]);
 
@@ -38,7 +43,7 @@ export function PowerBoard({ onFight, onExit }: { onFight: () => void; onExit: (
       return;
     }
     const v = board[i];
-    setBoard(merge(board, i, j));
+    const rec = mergeTiles(i, j);
     setSel(null);
     setPopIdx(j); window.setTimeout(() => setPopIdx(null), 450);
     play('merge');
@@ -51,6 +56,13 @@ export function PowerBoard({ onFight, onExit }: { onFight: () => void; onExit: (
       popText(host, x, y - r.height * 0.6, `${v}+${v}=${v * 2}`, 'dmg');
     }
     if (demo) { setDemo(false); updateProfile(p.id, (x) => ({ ...x, boardTutorialSeen: true })); }
+    if (rec && rec.prize) {
+      window.setTimeout(() => {
+        setRecord({ value: rec.record, prize: rec.prize, step: 'trophy' });
+        play('worldReveal');
+        speak(`שיא חדש! ${rec.record}!`);
+      }, 450);
+    }
   };
 
   const tapCell = (i: number) => {
@@ -94,7 +106,7 @@ export function PowerBoard({ onFight, onExit }: { onFight: () => void; onExit: (
       <TopBar onBack={onExit}><span className="board-title">⚙️ ⚡</span></TopBar>
       <div className="board-main">
         <div className="board-side">
-          <Monster species={mine.species} stage={stageFor(mine.level) as 1 | 2 | 3} size={120} className="bob" />
+          <Monster species={mine.species} stage={stageFor(mine.level) as 1 | 2 | 3} size={120} className="bob" wear={mine.wear} />
           <div className="power-meter" aria-label="כוח">
             <span>⚡</span>
             <div className="power-bar"><div style={{ width: `${((mult - 1) / 1.5) * 100}%` }} /></div>
@@ -104,10 +116,10 @@ export function PowerBoard({ onFight, onExit }: { onFight: () => void; onExit: (
         </div>
         <div className="board-grid-wrap">
           <div className="fx-host" ref={fxHost} />
-          <div className="board-grid">
+          <div className="board-grid" data-cols={cols} style={{ gridTemplateColumns: `repeat(${cols}, 1fr)`, aspectRatio: `${cols} / ${Math.ceil(board.length / cols)}` }}>
             {board.map((v, i) => (
               <button key={i} ref={(el) => { cellEls.current[i] = el; }}
-                className={`board-cell ${v ? `tile t${v}` : 'empty'} ${sel === i ? 'sel' : ''} ${shakeIdx === i ? 'nope' : ''} ${popIdx === i ? 'popped' : ''} ${sel !== null && sel !== i && v === board[sel] ? 'match' : ''}`}
+                className={`board-cell ${v ? `tile ${tileClass(v)}` : 'empty'} ${digitClass(v)} ${sel === i ? 'sel' : ''} ${shakeIdx === i ? 'nope' : ''} ${popIdx === i ? 'popped' : ''} ${sel !== null && sel !== i && v === board[sel] ? 'match' : ''}`}
                 data-v={v}
                 onPointerDown={(e) => onDown(i, e)}
                 onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } tapCell(i); }}>
@@ -115,10 +127,26 @@ export function PowerBoard({ onFight, onExit }: { onFight: () => void; onExit: (
               </button>
             ))}
           </div>
-          {pair && <div className="tutorial-hand board-hand" style={handPos(pair)}>☝️</div>}
+          {pair && <div className="tutorial-hand board-hand" style={handPos(pair, cols, Math.ceil(board.length / cols))}>☝️</div>}
         </div>
       </div>
+      <div className="board-best">🏆 <span dir="ltr">{p.bestTile ?? 2}</span></div>
       <button className="btn huge go fight-btn" onClick={() => { play('tap'); onFight(); }} aria-label="לקרב">⚔️</button>
+      {record?.step === 'trophy' && (
+        <div className="record-overlay" onClick={() => setRecord({ ...record, step: 'chest' })}>
+          <div className="record-title">🏆 !שיא חדש</div>
+          <div className={`record-tile tile ${tileClass(record.value)} ${digitClass(record.value)}`}>{record.value}</div>
+          <div className="record-prizes">
+            {record.prize?.grow && <span className="prize-chip" dir="ltr">🔲 {record.prize.grow === 12 ? '3×4' : '4×4'}</span>}
+            {record.prize?.item && <span className="prize-chip" dir="ltr">{STYLE_BY_ID[record.prize.item]?.emoji} 1024</span>}
+            {record.prize?.coins && <span className="prize-chip" dir="ltr">+{record.prize.coins} 🪙</span>}
+          </div>
+          <button className="btn huge go" onClick={(e) => { e.stopPropagation(); play('tap'); setRecord({ ...record, step: 'chest' }); }} aria-label="פרס">🎁</button>
+        </div>
+      )}
+      {record?.step === 'chest' && record.prize && (
+        <Chest kind={record.prize.chest} title={`🏆 ${record.value} 🏆`} onDone={() => setRecord(null)} />
+      )}
     </div>
   );
 }
@@ -128,9 +156,14 @@ function firstPair(b: number[]): [number, number] | null {
   for (let i = 0; i < b.length; i++) for (let j = i + 1; j < b.length; j++) if (canMerge(b, i, j)) return [i, j];
   return null;
 }
-/** The demo hand hops between the two matching cells (grid is 3×3; RTL doesn't flip CSS grid order here). */
-function handPos([a, b]: [number, number]): React.CSSProperties {
-  const pos = (i: number) => ({ x: (i % 3) * 33.3 + 16, y: Math.floor(i / 3) * 33.3 + 16 });
+/** Colour class of a tile: its own colour up to 1024, then one shared "galaxy" look. */
+export const tileClass = (v: number) => (v >= 2048 ? 'tbig' : `t${v}`);
+/** Smaller font for long numbers so they always fit. */
+export const digitClass = (v: number) => { const d = String(v).length; return d >= 5 ? 'd5' : d === 4 ? 'd4' : d === 3 ? 'd3' : ''; };
+
+/** The demo hand hops between the two matching cells (the grid is always left-to-right). */
+function handPos([a, b]: [number, number], cols: number, rows: number): React.CSSProperties {
+  const pos = (i: number) => ({ x: ((i % cols) + 0.5) * (100 / cols), y: (Math.floor(i / cols) + 0.5) * (100 / rows) });
   const A = pos(a), B = pos(b);
   return { ['--ax' as string]: `${A.x}%`, ['--ay' as string]: `${A.y}%`, ['--bx' as string]: `${B.x}%`, ['--by' as string]: `${B.y}%` };
 }

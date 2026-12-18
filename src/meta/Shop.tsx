@@ -5,6 +5,7 @@ import { SPECIES_BY_ID, stageFor } from '../monsters/species';
 import { play } from '../lib/sound';
 import { SUPER_ICON, monsterStats, superForShape } from '../battle/physics';
 import { TopBar } from '../ui/TopBar';
+import { STYLE_ITEMS, canBuy, type Slot } from './style';
 
 /** Spend coins: hatch eggs for new monsters, or power up the active monster (it evolves at levels 4 and 8). */
 export function Shop({ onExit }: { onExit: () => void }) {
@@ -13,6 +14,15 @@ export function Shop({ onExit }: { onExit: () => void }) {
   const [hatched, setHatched] = useState<{ species: string; isNew: boolean } | null>(null);
   const [cracking, setCracking] = useState(false);
   const [evolved, setEvolved] = useState(false);
+  const [slot, setSlot] = useState<Slot>('hat');
+  const [sparkle, setSparkle] = useState(0);
+  const buyStyle = useStore((s) => s.buyStyle);
+  const toggleStyle = useStore((s) => s.toggleStyle);
+  const wardrobe = p.wardrobe ?? [];
+  const tapStyle = (id: string) => {
+    if (wardrobe.includes(id)) { play('tap'); toggleStyle(id); return; }
+    if (buyStyle(id)) { play('coin'); window.setTimeout(() => play('win'), 120); setSparkle((n) => n + 1); }
+  };
   const mine = p.monsters[p.active] ?? p.monsters[0];
   const price = upgradePrice(mine.level);
   const maxed = mine.level >= MAX_MONSTER_LEVEL;
@@ -60,7 +70,7 @@ export function Shop({ onExit }: { onExit: () => void }) {
         </div>
         <div className="card">
           <div className={evolved ? 'evolve' : ''}>
-            <Monster species={mine.species} stage={stageFor(mine.level) as 1 | 2 | 3} size={140} />
+            <Monster species={mine.species} stage={stageFor(mine.level) as 1 | 2 | 3} size={140} wear={mine.wear} />
           </div>
           <div className="level-stars">{'⭐'.repeat(mine.level)}<span className="dim">{'⭐'.repeat(MAX_MONSTER_LEVEL - mine.level)}</span></div>
           <div className="mstats" dir="ltr">
@@ -69,6 +79,34 @@ export function Shop({ onExit }: { onExit: () => void }) {
             <div className="mstat" title="מהלך על"><span>{superIcon}</span>{pct(now.superMult)}{!maxed && <b>➜ {pct(next.superMult)}</b>}</div>
           </div>
           <button className="btn big go" disabled={p.coins < price || maxed} onClick={upgrade}>{maxed ? '👑' : <>⬆️ {price} 🪙</>}</button>
+        </div>
+        <div className="card style-card">
+          <div className="style-preview" key={sparkle}>
+            <Monster species={mine.species} stage={stageFor(mine.level) as 1 | 2 | 3} size={150} wear={mine.wear} className={sparkle ? 'pop' : ''} />
+            {sparkle > 0 && <span className="style-sparkle">✨</span>}
+          </div>
+          <div className="looks-only">✨ רק מראה</div>
+          <div className="style-tabs">
+            {([['hat', '🎩'], ['face', '🕶️'], ['aura', '🌈']] as [Slot, string][]).map(([k, icon]) => (
+              <button key={k} className={`btn style-tab ${slot === k ? 'on' : ''}`} onClick={() => { play('tap'); setSlot(k); }} aria-label={k}>{icon}</button>
+            ))}
+          </div>
+          <div className="style-items">
+            {STYLE_ITEMS.filter((it) => it.slot === slot && (!it.special || wardrobe.includes(it.id))).map((it) => {
+              const owned = wardrobe.includes(it.id);
+              const worn = mine.wear?.[it.slot] === it.id;
+              const affordable = canBuy(it.id, p.coins, wardrobe);
+              return (
+                <button key={it.id} className={`style-item ${owned ? 'owned' : ''} ${worn ? 'worn' : ''}`} data-item={it.id}
+                  disabled={!owned && !affordable} onClick={() => tapStyle(it.id)}>
+                  <span className="style-icon" style={it.glow ? { background: `conic-gradient(${it.glow.join(', ')}, ${it.glow[0]})` } : undefined}>
+                    {it.emoji ?? ''}{it.special && <small>1024</small>}
+                  </span>
+                  <span className="style-price" dir="ltr">{worn ? '✔' : owned ? '' : `${it.price} 🪙`}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
     </div>

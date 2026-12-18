@@ -138,7 +138,7 @@ export function Lesson({ skillId, onDone, onExit, replay }: { skillId: string; o
     }
   };
 
-  const coach = (size = 120, cls = 'bob') => <Monster species={mine.species} stage={stageFor(mine.level) as 1 | 2 | 3} size={size} flip className={cls} />;
+  const coach = (size = 120, cls = 'bob') => <Monster species={mine.species} stage={stageFor(mine.level) as 1 | 2 | 3} size={size} flip className={cls} wear={mine.wear} />;
 
   if (phase === 'intro') {
     return (

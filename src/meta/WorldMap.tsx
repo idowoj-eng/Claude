@@ -73,7 +73,7 @@ export function WorldMap({ onFight, onExit }: { onFight: (t: MapTarget) => void;
                       </button>
                       {isNow && (
                         <div className="map-me">
-                          <Monster species={mine.species} stage={stageFor(mine.level) as 1 | 2 | 3} size={70} className="bob" />
+                          <Monster species={mine.species} stage={stageFor(mine.level) as 1 | 2 | 3} size={70} className="bob" wear={mine.wear} />
                           {p.bossPending && <span className="map-boss-badge">👑</span>}
                         </div>
                       )}
@@ -86,7 +86,7 @@ export function WorldMap({ onFight, onExit }: { onFight: (t: MapTarget) => void;
                     <span className="node-icon">🏰</span>
                     {bossHere && <span className="map-boss-badge">👑</span>}
                   </button>
-                  {bossHere && <div className="map-me"><Monster species={mine.species} stage={stageFor(mine.level) as 1 | 2 | 3} size={70} className="bob" /></div>}
+                  {bossHere && <div className="map-me"><Monster species={mine.species} stage={stageFor(mine.level) as 1 | 2 | 3} size={70} className="bob" wear={mine.wear} /></div>}
                 </div>
               </div>
               {locked && <div className="world-lock">🔒</div>}

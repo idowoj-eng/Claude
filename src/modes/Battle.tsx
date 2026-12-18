@@ -7,7 +7,7 @@ import type { Problem } from '../curriculum/types';
 import { Monster } from '../monsters/Monster';
 import { SPECIES_BY_ID, stageFor } from '../monsters/species';
 import { useCurrent, useStore, type Profile } from '../state/store';
-import { boardMult, emptyBoard, SKIN_BY_ID, totalStars, unlockedSkins, type ChestKind, type Skin } from '../meta/board';
+import { boardMult, dropTile, emptyBoard, SKIN_BY_ID, totalStars, unlockedSkins, type ChestKind, type Skin } from '../meta/board';
 import { Chest } from '../meta/Chest';
 import { play } from '../lib/sound';
 import { speak } from '../lib/speech';
@@ -189,9 +189,10 @@ export function Battle({ onExit, onReplay, reviewSkill }: { onExit: () => void; 
       addSuper(SUPER_PER_ANSWER);
       rightCount.current += 1;
       if (rightCount.current % TILE_EVERY === 0) {
-        if (!addTile(2)) { addCoins(2); setEarned((e) => e + 2); }
+        const v = dropTile(c, c >= FEVER_AT);
+        if (!addTile(v)) { addCoins(2); setEarned((e) => e + 2); }
         play('tileDrop');
-        setTileToast((t) => t + 1);
+        setTileToast(v);
         later(() => setTileToast(0), 1200);
       }
       const fast = tryNo === 0 && seconds <= fastLimit(q.problem.skillId, q.problem.level);
@@ -290,7 +291,7 @@ export function Battle({ onExit, onReplay, reviewSkill }: { onExit: () => void; 
       <div className="screen result">
         <TopBar onBack={onExit} />
         <div className="celebrate">
-          <Monster species={mine.species} stage={stage} size={170} className="dance" />
+          <Monster species={mine.species} stage={stage} size={170} className="dance" wear={mine.wear} />
           <div className="stars-row">{[1, 2, 3].map((n) => <span key={n} className={`star ${n <= stars ? 'on' : ''}`} style={{ animationDelay: `${0.25 + n * 0.3}s` }}>⭐</span>)}</div>
           <div className="earned">+{earned} 🪙</div>
           {newSkin && !chest && !reveal && (
@@ -328,7 +329,7 @@ export function Battle({ onExit, onReplay, reviewSkill }: { onExit: () => void; 
         <TopBar onBack={onExit} />
         <div className="celebrate">
           <div className="bandaged">
-            <Monster species={mine.species} stage={stage} size={170} mood="hurt" className="bob" />
+            <Monster species={mine.species} stage={stage} size={170} mood="hurt" className="bob" wear={mine.wear} />
             <span className="bandage">🩹</span>
           </div>
           <div className="instruction"><SpeakButton text="כמעט! בואו ננסה שוב" big /><span className="again">שוב! 💪</span></div>
@@ -354,7 +355,7 @@ export function Battle({ onExit, onReplay, reviewSkill }: { onExit: () => void; 
       <div className="arena-wrap">
         <SpinArena
           ref={arena}
-          player={{ species: mine.species, stage, skin: skin?.colors }}
+          player={{ species: mine.species, stage, skin: skin?.colors, wear: mine.wear }}
           enemy={{ species: enemy, stage: enemyStage, boss, name: SPECIES_BY_ID[enemy]?.name }}
           world={world}
           armed={power}
@@ -380,7 +381,7 @@ export function Battle({ onExit, onReplay, reviewSkill }: { onExit: () => void; 
         />
         {newTopic && <div className="banner">🎉 {newTopic} 🎉</div>}
         {banner && <div className="banner big">{banner}</div>}
-        {tileToast > 0 && <div className="tile-toast"><span className="tile t2">2</span> ⚙️</div>}
+        {tileToast > 0 && <div className="tile-toast"><span className={`tile t${tileToast}`}>{tileToast}</span> ⚙️</div>}
       </div>
       <div className={`problem-area ${waitingTap ? 'dim' : ''}`}>
         <ProblemView problem={q.problem} input={q.input} setInput={q.setInput} onSubmit={submit} feedback={q.feedback} showHint={showHint}

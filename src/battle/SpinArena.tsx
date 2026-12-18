@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Monster } from '../monsters/Monster';
+import type { Wear } from '../meta/style';
 import { play } from '../lib/sound';
 import type { World } from '../worlds/worlds';
 import { burst, flash, popText, shake } from './fx';
@@ -11,7 +12,7 @@ import {
 
 export interface SpinArenaProps {
   /** skin: colours of his top's spinning base (unlocked by stars). */
-  player: { species: string; stage: 1 | 2 | 3; skin?: string[] };
+  player: { species: string; stage: 1 | 2 | 3; skin?: string[]; wear?: Wear };
   enemy: { species: string; stage: 1 | 2 | 3; boss?: boolean; sleepy?: boolean; name?: string };
   world: World;
   /** A right answer is waiting for the tap: its power (0 = nothing to do). */
@@ -472,12 +473,12 @@ export const SpinArena = forwardRef<SpinArenaHandle, SpinArenaProps>(function Sp
 
   const superReady = superFill >= 1 && !!superKind;
   const skinBg = player.skin && player.skin.length > 1 ? skinGradient(player.skin) : undefined;
-  const top = (species: string, stage: 1 | 2 | 3, r: number, cls: string, flip: boolean, mood: 'happy' | 'hurt' | 'sleep', baseColor: string, bg?: string) => (
+  const top = (species: string, stage: 1 | 2 | 3, r: number, cls: string, flip: boolean, mood: 'happy' | 'hurt' | 'sleep', baseColor: string, bg?: string, wear?: Wear) => (
     <>
       <div className="top-shadow" style={{ width: r * 2.2 * k, height: r * 2.2 * TILT * k, marginLeft: -r * 1.1 * k, marginTop: -r * 1.1 * TILT * k }} />
       <div className="top-base" style={{ width: r * 1.8 * k, height: r * 1.8 * k, marginLeft: -r * 0.9 * k, marginTop: -r * 0.9 * k - r * 0.12 * k, ['--base' as string]: baseColor, ...(bg ? { background: bg } : {}) }} />
       <div className={`top-body ${cls}`} style={{ width: r * 2 * k, height: r * 2 * k, marginLeft: -r * k, marginTop: -r * 2.25 * k }}>
-        <Monster species={species} stage={stage} size={r * 2 * k} flip={flip} mood={mood} boss={cls.includes('boss')} />
+        <Monster species={species} stage={stage} size={r * 2 * k} flip={flip} mood={mood} boss={cls.includes('boss')} wear={wear} />
       </div>
     </>
   );
@@ -516,16 +517,16 @@ export const SpinArena = forwardRef<SpinArenaHandle, SpinArenaProps>(function Sp
       </div>
       {Array.from({ length: TRAIL - 1 }, (_, i) => (
         <div key={`t${i}`} className="top trail-top" ref={(el) => { trailEls.current[i] = el; }} style={{ display: 'none' }}>
-          {top(player.species, player.stage, PLAYER_R, '', true, 'happy', '#ffd23f', skinBg)}
+          {top(player.species, player.stage, PLAYER_R, '', true, 'happy', '#ffd23f', skinBg, player.wear)}
         </div>
       ))}
       {[0, 1].map((i) => (
         <div key={`c${i}`} className="top clone-top" ref={(el) => { cloneEls.current[i] = el; }} style={{ display: 'none' }}>
-          {top(player.species, player.stage, PLAYER_R, '', true, 'happy', '#ff8fc7')}
+          {top(player.species, player.stage, PLAYER_R, '', true, 'happy', '#ff8fc7', undefined, player.wear)}
         </div>
       ))}
       <div className={`top player-top ${playerHurt ? 'hurt' : ''} ${props.armed > 0 ? 'charged' : ''} ${fever ? 'fever' : ''}`} ref={playerEl}>
-        {top(player.species, player.stage, PLAYER_R, '', true, playerHurt ? 'hurt' : 'happy', fever ? '#ff4d6d' : '#ffd23f', fever ? undefined : skinBg)}
+        {top(player.species, player.stage, PLAYER_R, '', true, playerHurt ? 'hurt' : 'happy', fever ? '#ff4d6d' : '#ffd23f', fever ? undefined : skinBg, player.wear)}
       </div>
 
       <div className="fx-host" ref={fxHost} />

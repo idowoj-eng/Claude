@@ -52,3 +52,26 @@ describe('store actions', () => {
     expect(useStore.getState().addTile(2)).toBe(false);
   });
 });
+
+describe('records and style', () => {
+  it('reports a record only on a new best, grows the board, and wear never changes power', () => {
+    useStore.getState().addProfile('r', 'blob');
+    const cur = () => useStore.getState().profiles.find((p) => p.id === useStore.getState().currentId)!;
+    useStore.getState().setBoard([64, 64, 32, 32, 0, 0, 0, 0, 0]);
+    useStore.getState().updateProfile(cur().id, (p) => ({ ...p, bestTile: 64 }));
+    expect(useStore.getState().mergeTiles(2, 3)).toBeNull(); // 64 is not a new record
+    const r = useStore.getState().mergeTiles(0, 1)!;
+    expect(r.record).toBe(128);
+    expect(r.prize?.grow).toBe(12);
+    expect(cur().board).toHaveLength(12);
+    expect(cur().bestTile).toBe(128);
+    useStore.getState().updateProfile(cur().id, (p) => ({ ...p, coins: 45 }));
+    expect(useStore.getState().buyStyle('cap')).toBe(true);
+    expect(cur().coins).toBe(15);
+    expect(cur().monsters[0].wear).toEqual({ hat: 'cap' });
+    expect(useStore.getState().buyStyle('cap')).toBe(false);
+    expect(useStore.getState().buyStyle('shades')).toBe(false); // not enough coins
+    useStore.getState().toggleStyle('cap');
+    expect(cur().monsters[0].wear).toEqual({});
+  });
+});

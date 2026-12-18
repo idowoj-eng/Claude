@@ -34,7 +34,7 @@ export function Collection({ onExit }: { onExit: () => void }) {
           return (
             <button key={sp.id} className={`slot-card ${idx === p.active ? 'active' : ''}`}
               onClick={() => { play('tap'); updateProfile(p.id, (x) => ({ ...x, active: idx })); }}>
-              <Monster species={sp.id} stage={stageFor(m.level) as 1 | 2 | 3} size={90} />
+              <Monster species={sp.id} stage={stageFor(m.level) as 1 | 2 | 3} size={90} wear={m.wear} />
               <div className="mon-name">{sp.name}</div>
               <div className="mon-level">⭐{m.level}</div>
             </button>

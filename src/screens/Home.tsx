@@ -33,7 +33,7 @@ export function Home({ go, onParent }: { go: (s: Screen) => void; onParent: () =
       </div>
 
       <div className="hero">
-        <Monster species={mine.species} stage={stageFor(mine.level) as 1 | 2 | 3} size={150} className="bob" />
+        <Monster species={mine.species} stage={stageFor(mine.level) as 1 | 2 | 3} size={150} className="bob" wear={mine.wear} />
         {p.bossPending && <div className="boss-alert" onClick={() => go('map')}>👑 ⚔️</div>}
       </div>
 

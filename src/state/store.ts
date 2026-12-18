@@ -2,12 +2,14 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { getState, recordAnswer, type Progress } from '../engine/adaptive';
 import { SKILLS, SKILL_BY_ID } from '../curriculum/skills';
-import { BOARD_SIZE, addTile, chestFor, emptyBoard, starterBoard, type ChestKind } from '../meta/board';
+import { BOARD_SIZES, addTile, bestOnBoard, chestFor, emptyBoard, growBoard, merge, recordPrize, starterBoard, type ChestKind, type RecordPrize } from '../meta/board';
+import { STYLE_BY_ID, canBuy, toggleWear, type Wear } from '../meta/style';
 import { SPECIES } from '../monsters/species';
 import type { Problem } from '../curriculum/types';
 import { today } from '../lib/date';
 
-export interface OwnedMonster { species: string; level: number }
+/** wear: style items this monster has on (looks only). */
+export interface OwnedMonster { species: string; level: number; wear?: Wear }
 
 export interface Profile {
   id: string;
@@ -40,6 +42,10 @@ export interface Profile {
   /** The last topic of this grade was finished: the next boss is the world boss. */
   worldBossPending?: number;
   worldsBeaten?: number;
+  /** Biggest number he has ever made on the board (record prizes start at 128). */
+  bestTile?: number;
+  /** Style items he owns (shared by all his monsters). */
+  wardrobe?: string[];
 }
 
 export interface Settings {
@@ -71,6 +77,12 @@ interface State {
   /** Add a tile to the power board; false when the board is full. */
   addTile: (value: number) => boolean;
   setBoard: (board: number[]) => void;
+  /** Merge two tiles. Returns the new record number and its prize when this merge beat his best. */
+  mergeTiles: (i: number, j: number) => { record: number; prize: RecordPrize | null } | null;
+  /** Buy a style item and put it on the active monster; false if he can't. */
+  buyStyle: (id: string) => boolean;
+  /** Put on / take off an owned item on the active monster. */
+  toggleStyle: (id: string) => void;
   /** A battle was won: keep the best stars for the topic, count the streak, and say which chest it earns. */
   recordWin: (skillId: string, stars: number, boss: boolean) => ChestKind;
   recordLoss: () => void;
@@ -90,13 +102,16 @@ export const SAVE_VERSION = 2;
  * count as seen, so only the current and future topics get lessons.
  */
 export function withDefaults(p: Profile): Profile {
-  if (Array.isArray(p.lessonsSeen) && Array.isArray(p.board) && p.stars) return p;
+  const boardOk = Array.isArray(p.board) && (BOARD_SIZES as readonly number[]).includes(p.board.length);
+  if (Array.isArray(p.lessonsSeen) && boardOk && p.stars && p.bestTile && Array.isArray(p.wardrobe)) return p;
   const done = Object.entries(p.progress ?? {}).filter(([, s]) => s.mastered).map(([id]) => id);
   return {
     ...p,
     lessonsSeen: Array.isArray(p.lessonsSeen) ? p.lessonsSeen : done,
-    board: Array.isArray(p.board) && p.board.length === BOARD_SIZE ? p.board : starterBoard(),
+    board: boardOk ? p.board : starterBoard(),
     stars: p.stars ?? {},
+    bestTile: p.bestTile ?? (boardOk ? bestOnBoard(p.board!) : 2),
+    wardrobe: Array.isArray(p.wardrobe) ? p.wardrobe : [],
   };
 }
 
@@ -126,7 +141,7 @@ export const useStore = create<State>()(
           const p: Profile = {
             id: newId(), name, avatar, coins: 0, monsters: [{ species: avatar, level: 1 }], active: 0,
             progress: {}, bestBlitz: 0, playLog: {}, bossPending: false, bossesBeaten: 0, lessonsSeen: [],
-            board: starterBoard(), stars: {},
+            board: starterBoard(), stars: {}, bestTile: 2, wardrobe: [],
           };
           set((s) => ({ profiles: [...s.profiles, p], currentId: p.id }));
         },
@@ -160,6 +175,42 @@ export const useStore = create<State>()(
           return ok;
         },
         setBoard: (board) => updateCurrent((p) => ({ ...p, board })),
+        mergeTiles: (i, j) => {
+          let out: { record: number; prize: RecordPrize | null } | null = null;
+          updateCurrent((p) => {
+            const before = p.board ?? emptyBoard();
+            const after = merge(before, i, j);
+            if (after === before) return p;
+            const made = after[j];
+            const best = p.bestTile ?? 2;
+            if (made <= best) return { ...p, board: after };
+            const prize = recordPrize(made);
+            out = { record: made, prize };
+            return {
+              ...p,
+              bestTile: made,
+              board: prize?.grow ? growBoard(after, prize.grow) : after,
+              coins: p.coins + (prize?.coins ?? 0),
+              wardrobe: prize?.item && !(p.wardrobe ?? []).includes(prize.item) ? [...(p.wardrobe ?? []), prize.item] : p.wardrobe,
+            };
+          });
+          return out;
+        },
+        buyStyle: (id) => {
+          let ok = false;
+          updateCurrent((p) => {
+            if (!canBuy(id, p.coins, p.wardrobe ?? [])) return p;
+            ok = true;
+            return {
+              ...p, coins: p.coins - STYLE_BY_ID[id].price, wardrobe: [...(p.wardrobe ?? []), id],
+              monsters: p.monsters.map((m, k) => (k === p.active ? { ...m, wear: toggleWear(m.wear, id) } : m)),
+            };
+          });
+          return ok;
+        },
+        toggleStyle: (id) => updateCurrent((p) => (!(p.wardrobe ?? []).includes(id) ? p : {
+          ...p, monsters: p.monsters.map((m, k) => (k === p.active ? { ...m, wear: toggleWear(m.wear, id) } : m)),
+        })),
         recordWin: (skillId, stars, boss) => {
           let kind: ChestKind = 'wood';
           updateCurrent((p) => {
@@ -233,7 +284,7 @@ export function allowedSeconds(id: string): number {
   return (s.settings.dailyLimitMin + extra) * 60;
 }
 
-export const EGG_PRICE = 40;
+export const EGG_PRICE = 30;
 export const upgradePrice = (level: number) => 20 + level * 10;
 export const MAX_MONSTER_LEVEL = 10;
 

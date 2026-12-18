@@ -1,4 +1,5 @@
 import { SPECIES_BY_ID, type Shape } from './species';
+import { STYLE_BY_ID, type Wear } from '../meta/style';
 
 interface Props {
   species: string;
@@ -8,6 +9,8 @@ interface Props {
   flip?: boolean;
   mood?: 'happy' | 'hurt' | 'sleep';
   className?: string;
+  /** Style items he bought: a hat, a face item and an aura glow (looks only). */
+  wear?: Wear;
 }
 
 function bodyPath(shape: Shape): string {
@@ -22,7 +25,7 @@ function bodyPath(shape: Shape): string {
 }
 
 /** An original SVG monster, built from parts. Higher stages get bigger features and a crown. */
-export function Monster({ species, stage = 1, size = 120, boss, flip, mood = 'happy', className }: Props) {
+export function Monster({ species, stage = 1, size = 120, boss, flip, mood = 'happy', className, wear }: Props) {
   const sp = SPECIES_BY_ID[species] ?? SPECIES_BY_ID.blob;
   const dark = '#2a1f3d';
   const top = sp.shape === 'round' ? 26 : sp.shape === 'square' ? 32 : 20;
@@ -30,10 +33,19 @@ export function Monster({ species, stage = 1, size = 120, boss, flip, mood = 'ha
   const eyeXs = sp.eyes === 1 ? [50] : sp.eyes === 2 ? [38, 62] : [34, 50, 66];
   const eyeR = sp.eyes === 1 ? 11 : sp.eyes === 2 ? 8.5 : 6.5;
   const big = stage >= 2;
+  const hat = wear?.hat ? STYLE_BY_ID[wear.hat] : undefined;
+  const face = wear?.face ? STYLE_BY_ID[wear.face] : undefined;
+  const aura = wear?.aura ? STYLE_BY_ID[wear.aura]?.glow : undefined;
+  const auraFilter = aura ? aura.slice(0, 3).map((c, i) => `drop-shadow(0 0 ${4 + i * 4}px ${c})`).join(' ') : undefined;
+  // The crown of evolved monsters and bosses sits on the head: a hat goes on top of it.
+  const crowned = stage === 3 || boss;
+  // Emoji must not be drawn mirrored when the monster faces the other way.
+  const unflip = flip ? 'translate(100 0) scale(-1 1)' : undefined;
+  const hatY = top - (crowned ? 18 : 4) - (sp.feature === 'antenna' ? (big ? 10 : 6) : 0);
 
   return (
     <svg viewBox="0 0 100 100" width={size} height={size} className={className}
-      style={{ transform: flip ? 'scaleX(-1)' : undefined, overflow: 'visible' }} aria-hidden>
+      style={{ transform: flip ? 'scaleX(-1)' : undefined, overflow: 'visible', filter: auraFilter }} aria-hidden>
       {/* shadow */}
       <ellipse cx="50" cy="95" rx="30" ry="4" fill="rgba(0,0,0,0.18)" />
       {/* features behind the body */}
@@ -101,6 +113,15 @@ export function Monster({ species, stage = 1, size = 120, boss, flip, mood = 'ha
         <path d={`M36 ${top - 4} L40 ${top - 16} L45 ${top - 8} L50 ${top - 20} L55 ${top - 8} L60 ${top - 16} L64 ${top - 4} Z`}
           fill="#ffd23f" stroke={dark} strokeWidth="2" strokeLinejoin="round" />
       )}
+      {/* style items (emoji): the face item over the eyes, the hat on top */}
+      {face && mood !== 'hurt' && <text className="wear-face" x="50" y={eyeY + 5} fontSize={sp.eyes === 3 ? 30 : 26} textAnchor="middle" dominantBaseline="middle" transform={unflip}>{face.emoji}</text>}
+      {hat && (
+        <text className="wear-hat" x="50" y={hatY} fontSize={hat.id === 'numcrown' ? 22 : 30} textAnchor="middle" dominantBaseline="auto"
+          transform={unflip}>
+          {hat.id === 'numcrown' ? '👑' : hat.emoji}
+        </text>
+      )}
+      {hat?.id === 'numcrown' && <text x="50" y={hatY - 22} fontSize="13" fontWeight="900" textAnchor="middle" fill="#fff" stroke={dark} strokeWidth="0.8" transform={unflip}>1024</text>}
     </svg>
   );
 }
